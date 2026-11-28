@@ -868,9 +868,19 @@ export async function processEmailOutboxBatch(
     const currentAttempt = email.attemptCount + 1;
 
     try {
-      const fromAddress = `"${config.fromName}" <${config.fromEmail}>`;
-      const toAddress = email.recipientName
-        ? `"${email.recipientName}" <${email.recipientEmail}>`
+      const safeFromName = String(config.fromName || "")
+        .replace(/["\\\r\n\u0000-\u001f\u007f]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      const safeRecipientName = email.recipientName
+        ? String(email.recipientName)
+            .replace(/["\\\r\n\u0000-\u001f\u007f]/g, " ")
+            .replace(/\s+/g, " ")
+            .trim()
+        : "";
+      const fromAddress = safeFromName ? `"${safeFromName}" <${config.fromEmail}>` : config.fromEmail;
+      const toAddress = safeRecipientName
+        ? `"${safeRecipientName}" <${email.recipientEmail}>`
         : email.recipientEmail;
 
       const stableMessageId = buildStableMessageId(

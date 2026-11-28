@@ -239,7 +239,7 @@ export async function POST(request: Request) {
       {
         success: false,
         error:
-          "An unexpected server error occurred while recording your inquiry. Please reach out to contact@aipp-praxis.org directly.",
+          "An unexpected server error occurred while recording your inquiry. Please reach out to contact@aipp.org.pk directly.",
       },
       { status: 500 }
     );

@@ -18,6 +18,17 @@ import {
   AllowedUploadFolder,
 } from "@/lib/cloudinary";
 
+const DEFAULT_MAX_PROXY_UPLOAD_BYTES = 4 * 1024 * 1024;
+const MULTIPART_FRAMING_ALLOWANCE_BYTES = 64 * 1024;
+
+function getMaxProxyUploadBytes(): number {
+  const configured = Number.parseInt(process.env.MAX_PROXY_UPLOAD_BYTES || "", 10);
+  if (Number.isFinite(configured) && configured >= 1024 * 1024 && configured <= 25 * 1024 * 1024) {
+    return configured;
+  }
+  return DEFAULT_MAX_PROXY_UPLOAD_BYTES;
+}
+
 export async function POST(request: Request) {
   const originCheck = validateRequestOrigin(request);
   if (!originCheck.valid && originCheck.response) {
@@ -29,12 +40,43 @@ export async function POST(request: Request) {
     return auth.response;
   }
 
+  const maxProxyBytes = getMaxProxyUploadBytes();
+  const limitMbLabel = (maxProxyBytes / (1024 * 1024)).toFixed(0);
+  const contentLengthHeader = request.headers.get("content-length");
+  if (contentLengthHeader) {
+    const parsedLength = Number.parseInt(contentLengthHeader, 10);
+    if (
+      Number.isFinite(parsedLength) &&
+      parsedLength > maxProxyBytes + MULTIPART_FRAMING_ALLOWANCE_BYTES
+    ) {
+      return NextResponse.json(
+        {
+          error: `Upload payload exceeds the ${limitMbLabel} MB serverless proxy limit. Large PDFs require direct-to-Cloudinary upload.`,
+        },
+        { status: 413 }
+      );
+    }
+  }
+
   try {
     const formData = await request.formData();
     const file = formData.get("file") as File | null;
 
     if (!file) {
       return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    }
+
+    if (file.size === 0) {
+      return NextResponse.json({ error: "Uploaded file cannot be empty" }, { status: 400 });
+    }
+
+    if (file.size > maxProxyBytes) {
+      return NextResponse.json(
+        {
+          error: `File size (${(file.size / (1024 * 1024)).toFixed(2)} MB) exceeds the ${limitMbLabel} MB server upload limit. Large PDFs require direct-to-Cloudinary upload.`,
+        },
+        { status: 413 }
+      );
     }
 
     const bytes = await file.arrayBuffer();

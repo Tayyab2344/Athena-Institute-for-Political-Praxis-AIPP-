@@ -31,7 +31,9 @@ export async function countMediaAssetReferences(
       (SELECT COUNT(*) FROM "Publication" WHERE "coverImageAssetId" = ${assetId} OR "pdfAssetId" = ${assetId}) +
       (SELECT COUNT(*) FROM "Journal" WHERE "coverImageAssetId" = ${assetId}) +
       (SELECT COUNT(*) FROM "JournalIssue" WHERE "coverImageAssetId" = ${assetId} OR "pdfAssetId" = ${assetId}) +
-      (SELECT COUNT(*) FROM "Author" WHERE "photoAssetId" = ${assetId})
+      (SELECT COUNT(*) FROM "Author" WHERE "photoAssetId" = ${assetId}) +
+      (SELECT COUNT(*) FROM "Perspective" WHERE "coverImageAssetId" = ${assetId} OR "ogImageAssetId" = ${assetId}) +
+      (SELECT COUNT(*) FROM "Program" WHERE "coverImageAssetId" = ${assetId})
     ) AS total
   `;
 
@@ -59,7 +61,9 @@ export async function syncMediaAssetStatuses(
         (SELECT COUNT(*) FROM "Publication" WHERE "coverImageAssetId" = a."id" OR "pdfAssetId" = a."id") +
         (SELECT COUNT(*) FROM "Journal" WHERE "coverImageAssetId" = a."id") +
         (SELECT COUNT(*) FROM "JournalIssue" WHERE "coverImageAssetId" = a."id" OR "pdfAssetId" = a."id") +
-        (SELECT COUNT(*) FROM "Author" WHERE "photoAssetId" = a."id")
+        (SELECT COUNT(*) FROM "Author" WHERE "photoAssetId" = a."id") +
+        (SELECT COUNT(*) FROM "Perspective" WHERE "coverImageAssetId" = a."id" OR "ogImageAssetId" = a."id") +
+        (SELECT COUNT(*) FROM "Program" WHERE "coverImageAssetId" = a."id")
       ) AS total
     FROM "MediaAsset" a
     WHERE a."id" IN (${Prisma.join(distinctIds)})

@@ -10,7 +10,11 @@ export type MediaFieldTarget =
   | "journal_cover"
   | "journal_issue_cover"
   | "journal_issue_pdf"
-  | "author_photo";
+  | "author_photo"
+  | "perspective_cover"
+  | "perspective_og"
+  | "program_cover"
+  | "event_cover";
 
 export interface MediaFieldConfig {
   field: MediaFieldTarget;
@@ -55,6 +59,30 @@ export const MEDIA_FIELD_CONFIGS: Record<MediaFieldTarget, MediaFieldConfig> = {
     label: "Author Portrait Photograph",
     allowedMediaType: "IMAGE",
     defaultUploadFolder: "aipp/authors/avatars"
+  },
+  perspective_cover: {
+    field: "perspective_cover",
+    label: "Perspective Cover Image",
+    allowedMediaType: "IMAGE",
+    defaultUploadFolder: "aipp/perspectives/covers"
+  },
+  perspective_og: {
+    field: "perspective_og",
+    label: "Open Graph Social Image",
+    allowedMediaType: "IMAGE",
+    defaultUploadFolder: "aipp/perspectives/covers"
+  },
+  program_cover: {
+    field: "program_cover",
+    label: "Program Cover Image",
+    allowedMediaType: "IMAGE",
+    defaultUploadFolder: "aipp/programs/covers"
+  },
+  event_cover: {
+    field: "event_cover",
+    label: "Event Cover Image",
+    allowedMediaType: "IMAGE",
+    defaultUploadFolder: "aipp/events/covers"
   }
 };
 

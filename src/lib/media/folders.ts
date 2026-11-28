@@ -3,7 +3,10 @@ export type OperationalUploadFolder =
   | "aipp/publications/documents"
   | "aipp/journals/covers"
   | "aipp/journals/documents"
-  | "aipp/authors/avatars";
+  | "aipp/authors/avatars"
+  | "aipp/perspectives/covers"
+  | "aipp/programs/covers"
+  | "aipp/events/covers";
 
 export type ApprovedMediaFolder =
   | OperationalUploadFolder
@@ -15,13 +18,19 @@ export const OPERATIONAL_UPLOAD_FOLDERS: readonly OperationalUploadFolder[] = [
   "aipp/publications/documents",
   "aipp/journals/covers",
   "aipp/journals/documents",
-  "aipp/authors/avatars"
+  "aipp/authors/avatars",
+  "aipp/perspectives/covers",
+  "aipp/programs/covers",
+  "aipp/events/covers"
 ];
 
 export const OPERATIONAL_IMAGE_FOLDERS: readonly OperationalUploadFolder[] = [
   "aipp/publications/covers",
   "aipp/journals/covers",
-  "aipp/authors/avatars"
+  "aipp/authors/avatars",
+  "aipp/perspectives/covers",
+  "aipp/programs/covers",
+  "aipp/events/covers"
 ];
 
 export const OPERATIONAL_DOCUMENT_FOLDERS: readonly OperationalUploadFolder[] = [
@@ -48,6 +57,9 @@ export const MEDIA_FOLDER_LABELS: Record<string, string> = {
   "aipp/journals/covers": "Journal & Issue Covers",
   "aipp/journals/documents": "Journal Issue PDFs",
   "aipp/authors/avatars": "Author Portraits",
+  "aipp/perspectives/covers": "Perspective Covers",
+  "aipp/programs/covers": "Program Covers",
+  "aipp/events/covers": "Event Covers",
   "aipp/test/phase7-1": "Test Archive (Phase 7.1)",
   "aipp/test/phase7-2": "Test Archive (Phase 7.2)",
   "aipp/test/phase7-3": "Test Archive (Phase 7.3)",

@@ -70,7 +70,7 @@ function parseClampedInt(
 }
 
 /**
- * Extracts email and name from strings like "Athena Institute <secretariat@aipp-praxis.org>"
+ * Extracts email and name from strings like "Athena Institute <secretariat@aipp.org.pk>"
  */
 function parseAddressString(addressStr?: string): { email?: string; name?: string } {
   if (!addressStr || typeof addressStr !== "string") return {};

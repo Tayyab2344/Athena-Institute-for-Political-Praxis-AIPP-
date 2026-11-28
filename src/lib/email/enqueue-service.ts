@@ -142,7 +142,6 @@ export async function enqueueEmail(
   }
   const cleanRecipientEmail = input.recipientEmail.trim().toLowerCase();
 
-  // 3. Recipient Name validation (optional)
   let cleanRecipientName: string | undefined = undefined;
   if (input.recipientName !== undefined && input.recipientName !== null) {
     const rawName = String(input.recipientName).trim();
@@ -150,7 +149,11 @@ export async function enqueueEmail(
       if (/[\r\n]/.test(rawName)) {
         throw new Error("Recipient name contains forbidden newline characters.");
       }
-      cleanRecipientName = rawName.slice(0, 150);
+      cleanRecipientName = rawName
+        .replace(/["\\\u0000-\u001f\u007f]/g, " ")
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 150) || undefined;
     }
   }
 

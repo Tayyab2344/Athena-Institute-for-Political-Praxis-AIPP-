@@ -50,7 +50,7 @@ export interface SmtpDiagnosticResult {
 
 /**
  * Masks an email address for safe display in diagnostic reports.
- * e.g. "admin@aipp-praxis.org" -> "a***n@aipp-praxis.org"
+ * e.g. "admin@aipp.org.pk" -> "a***n@aipp.org.pk"
  */
 export function maskEmail(email: string): string {
   if (!email || !email.includes("@")) return "[NOT_CONFIGURED]";
