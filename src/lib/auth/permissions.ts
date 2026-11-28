@@ -7,6 +7,10 @@ export type AdminAction =
   | "manage_authors"
   | "manage_categories"
   | "manage_journals"
+  | "manage_perspectives"
+  | "manage_programs"
+  | "manage_events"
+  | "manage_site_content"
   | "upload_files"
   | "view_media"
   | "manage_users"
@@ -16,7 +20,8 @@ export type AdminAction =
   | "export_inquiries"
   | "reply_inquiries"
   | "view_subscribers"
-  | "manage_subscribers";
+  | "manage_subscribers"
+  | "use_editorial_ai";
 
 /**
  * Check whether a given role is allowed to perform an administrative action.
@@ -34,8 +39,13 @@ export function hasPermission(role: AdminRole, action: AdminAction): boolean {
         action === "manage_authors" ||
         action === "manage_categories" ||
         action === "manage_journals" ||
+        action === "manage_perspectives" ||
+        action === "manage_programs" ||
+        action === "manage_events" ||
+        action === "manage_site_content" ||
         action === "upload_files" ||
-        action === "view_media"
+        action === "view_media" ||
+        action === "use_editorial_ai"
       );
 
     case AdminRole.INQUIRY_MANAGER:

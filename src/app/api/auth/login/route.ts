@@ -97,7 +97,6 @@ export async function POST(request: Request) {
 
     const now = new Date();
 
-    // Constant-time dummy verification if user does not exist (prevents timing leaks)
     if (!user) {
       await bcrypt.compare(password, DUMMY_HASH);
       return NextResponse.json(
@@ -109,26 +108,22 @@ export async function POST(request: Request) {
       );
     }
 
-    // 6. Account Status Check (Suspension)
-    if (user.status === AdminStatus.ACTIVE && false) {
-      // placeholder
-    }
-    if (user.status !== AdminStatus.ACTIVE) {
+    if (user.lockedUntil && user.lockedUntil > now) {
+      await bcrypt.compare(password, DUMMY_HASH);
       return NextResponse.json(
-        { error: "This administrator account is suspended. Contact the system administrator." },
+        { error: "Invalid credentials. Please verify your email and password." },
         {
-          status: 403,
+          status: 401,
           headers: NO_CACHE_HEADERS,
         }
       );
     }
 
-    // 7. Verify Password
     const passwordValid = await bcrypt.compare(password, user.passwordHash);
 
     if (!passwordValid) {
-      // Increment failed attempts and set lockout window
-      const newAttempts = user.failedLoginAttempts + 1;
+      const priorAttempts = user.lockedUntil && user.lockedUntil <= now ? 0 : user.failedLoginAttempts;
+      const newAttempts = priorAttempts + 1;
       const willLock = newAttempts >= MAX_FAILED_ATTEMPTS;
       const lockedUntil = willLock
         ? new Date(now.getTime() + LOCKOUT_MINUTES * 60 * 1000)
@@ -146,6 +141,16 @@ export async function POST(request: Request) {
         { error: "Invalid credentials. Please verify your email and password." },
         {
           status: 401,
+          headers: NO_CACHE_HEADERS,
+        }
+      );
+    }
+
+    if (user.status !== AdminStatus.ACTIVE) {
+      return NextResponse.json(
+        { error: "This administrator account is suspended. Contact the system administrator." },
+        {
+          status: 403,
           headers: NO_CACHE_HEADERS,
         }
       );

@@ -1,63 +1,79 @@
-import { NextResponse } from "next/server";
-import type { NextRequest } from "next/server";
+import { after, NextResponse } from "next/server";
+import type { NextFetchEvent, NextRequest } from "next/server";
+import { recordRedirectHit, resolveRedirect } from "@/lib/redirects/service";
+import { validateDestination } from "@/lib/validations/redirect";
 
-const SESSION_COOKIE_NAME = "aipp_admin_session";
+const KNOWN_PRIMARY_ROUTES = new Set([
+  "/",
+  "/about",
+  "/contact",
+  "/perspectives",
+  "/programs",
+  "/events",
+  "/what-we-offer",
+  "/research",
+  "/journals",
+  "/get-involved"
+]);
 
-/**
- * Next.js 16 Proxy for lightweight route interception and redirects.
- * Note: Proxy performs optimistic route checks. Authoritative session verification
- * is enforced server-side inside protected pages and API route handlers.
- */
-export function proxy(request: NextRequest) {
+export async function proxy(request: NextRequest, event?: NextFetchEvent) {
   const { pathname } = request.nextUrl;
-  const sessionCookie = request.cookies.get(SESSION_COOKIE_NAME)?.value;
 
-  // 1. If accessing login page while already carrying a session cookie, redirect to admin dashboard
-  if (pathname === "/admin/login") {
-    if (sessionCookie) {
-      const targetUrl = request.nextUrl.clone();
-      targetUrl.pathname = "/admin";
-      return NextResponse.redirect(targetUrl);
-    }
+  if (pathname.startsWith("/admin")) {
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set("x-admin-path", pathname);
-    const response = NextResponse.next({
+    return NextResponse.next({
       request: {
-        headers: requestHeaders,
-      },
+        headers: requestHeaders
+      }
     });
-    applySecurityHeaders(response);
-    return response;
   }
 
-  // 2. If accessing any protected admin route without a session cookie, redirect to login
-  if (pathname.startsWith("/admin")) {
-    if (!sessionCookie) {
-      const loginUrl = request.nextUrl.clone();
-      loginUrl.pathname = "/admin/login";
-      loginUrl.searchParams.set("from", pathname);
-      return NextResponse.redirect(loginUrl);
+  if (
+    pathname.startsWith("/_next") ||
+    pathname.startsWith("/api") ||
+    pathname.includes(".") ||
+    KNOWN_PRIMARY_ROUTES.has(pathname)
+  ) {
+    return NextResponse.next();
+  }
+
+  try {
+    const resolved = await resolveRedirect(pathname, { skipHitTracking: true });
+    if (resolved) {
+      const destCheck = validateDestination(resolved.destination);
+      if (destCheck.valid) {
+        try {
+          after(async () => {
+            await recordRedirectHit(resolved.id);
+          });
+        } catch {
+          const hitPromise = recordRedirectHit(resolved.id);
+          if (event && typeof event.waitUntil === "function") {
+            event.waitUntil(hitPromise);
+          } else {
+            await hitPromise.catch(() => {});
+          }
+        }
+
+        const dest = destCheck.destination;
+        const targetUrl =
+          dest.startsWith("http://") || dest.startsWith("https://")
+            ? dest
+            : new URL(dest, request.url).toString();
+
+        return NextResponse.redirect(targetUrl, resolved.statusCode || 301);
+      }
     }
-  }
+  } catch {}
 
-  const requestHeaders = new Headers(request.headers);
-  requestHeaders.set("x-admin-path", pathname);
-  const response = NextResponse.next({
-    request: {
-      headers: requestHeaders,
-    },
-  });
-  applySecurityHeaders(response);
-  return response;
+  return NextResponse.next();
 }
 
-function applySecurityHeaders(response: NextResponse) {
-  response.headers.set("X-Frame-Options", "DENY");
-  response.headers.set("X-Content-Type-Options", "nosniff");
-  response.headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
-  response.headers.set("X-DNS-Prefetch-Control", "on");
-}
+export default proxy;
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: [
+    "/((?!api|_next/static|_next/image|favicon.ico|.*\\..*).*)"
+  ]
 };

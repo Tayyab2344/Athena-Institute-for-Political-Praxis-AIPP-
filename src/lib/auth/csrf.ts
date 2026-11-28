@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 
 /**
  * Retrieve the set of canonical trusted origins for the application.
- * Configured via APP_URL (e.g. 'https://aipp-praxis.org') or ALLOWED_ORIGINS.
+ * Configured via APP_URL (e.g. 'https://aipp.org.pk') or ALLOWED_ORIGINS.
  */
 export function getTrustedOrigins(requestHost?: string | null): Set<string> {
   const trusted = new Set<string>();
@@ -34,8 +34,7 @@ export function getTrustedOrigins(requestHost?: string | null): Set<string> {
     }
   }
 
-  // 3. Loopback / Localhost Development & Testing Support
-  if (requestHost) {
+  if (requestHost && process.env.NODE_ENV !== "production") {
     const hostLower = requestHost.toLowerCase();
     if (
       hostLower.startsWith("localhost") ||
@@ -50,9 +49,6 @@ export function getTrustedOrigins(requestHost?: string | null): Set<string> {
   return trusted;
 }
 
-/**
- * Check whether a given origin string matches trusted application origins.
- */
 function isOriginTrusted(originUrl: URL, requestHost: string | null): boolean {
   const normalizedOrigin = originUrl.origin.toLowerCase();
   const trustedSet = getTrustedOrigins(requestHost);
@@ -61,10 +57,11 @@ function isOriginTrusted(originUrl: URL, requestHost: string | null): boolean {
     return true;
   }
 
-  // If request is specifically on localhost / loopback
-  const hostname = originUrl.hostname.toLowerCase();
-  if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]") {
-    return true;
+  if (process.env.NODE_ENV !== "production") {
+    const hostname = originUrl.hostname.toLowerCase();
+    if (hostname === "localhost" || hostname === "127.0.0.1" || hostname === "[::1]") {
+      return true;
+    }
   }
 
   // If no canonical APP_URL is configured, compare host with requestHost (HTTPS required in prod)

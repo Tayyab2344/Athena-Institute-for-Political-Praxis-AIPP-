@@ -44,4 +44,5 @@ next-env.d.ts
 # local/mcp/scratch
 .playwright-mcp/
 scratch/
+artifacts/
 

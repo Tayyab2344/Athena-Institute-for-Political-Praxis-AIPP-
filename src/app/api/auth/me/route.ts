@@ -31,7 +31,8 @@ export async function GET(request: Request) {
         manage_publications: hasPermission(role, "manage_publications"),
         manage_journals: hasPermission(role, "manage_journals"),
         manage_authors: hasPermission(role, "manage_authors"),
-        manage_security: hasPermission(role, "manage_security")
+        manage_security: hasPermission(role, "manage_security"),
+        use_editorial_ai: hasPermission(role, "use_editorial_ai")
       }
     },
     {
