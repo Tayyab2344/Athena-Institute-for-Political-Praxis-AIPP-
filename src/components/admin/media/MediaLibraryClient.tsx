@@ -517,33 +517,31 @@ export default function MediaLibraryClient({
 
   return (
     <div className="space-y-6 min-w-0">
-      <header className="bg-white rounded-xl border border-[#D9DEE2] overflow-hidden">
-        <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="space-y-1 min-w-0">
-            <span className="block text-[10px] font-sans uppercase tracking-[0.18em] text-[#B09C4B] font-semibold">
-              Institutional Digital Archive
-            </span>
-            <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-[#081D2E]">
-              Media Library
-            </h1>
-            <p className="text-xs sm:text-sm font-sans text-[#64717C] max-w-2xl leading-relaxed">
-              Manage the images and documents used across AIPP&apos;s publications, journals, research, and institutional content.
-            </p>
-          </div>
-
-          {canUpload && activeTab === "library" && (
-            <div className="shrink-0">
-              <button
-                type="button"
-                onClick={() => setUploadOpen(true)}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[42px] rounded-lg bg-[#0D2C49] text-white text-xs font-sans font-medium hover:bg-[#081D2E] transition-colors cursor-pointer"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                <span>Upload Media</span>
-              </button>
-            </div>
-          )}
+      <div className="pb-5 border-b border-[#D9DEE2] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="min-w-0">
+          <h1 className="font-serif text-2xl sm:text-[26px] font-medium tracking-tight text-[#081D2E]">
+            Media Library
+          </h1>
+          <p className="text-xs sm:text-sm font-sans text-[#64717C] max-w-2xl mt-1 leading-relaxed">
+            Manage the images and documents used across AIPP&apos;s publications, journals, research, and institutional content.
+          </p>
         </div>
+
+        {canUpload && activeTab === "library" && (
+          <div className="shrink-0">
+            <button
+              type="button"
+              onClick={() => setUploadOpen(true)}
+              className="w-full sm:w-auto inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0D2C49] text-white text-xs sm:text-sm font-sans font-medium hover:bg-[#081D2E] transition-colors cursor-pointer"
+            >
+              <Upload className="w-4 h-4 text-[#B09C4B]" />
+              <span>Upload Media</span>
+            </button>
+          </div>
+        )}
+      </div>
+
+      <div className="bg-white rounded-xl border border-[#D9DEE2] overflow-hidden">
 
         {canReconcile && (
           <div
@@ -629,7 +627,7 @@ export default function MediaLibraryClient({
             </div>
           </div>
         )}
-      </header>
+      </div>
 
       {activeTab === "reconciliation" && canReconcile ? (
         <MediaReconciliationPanel />

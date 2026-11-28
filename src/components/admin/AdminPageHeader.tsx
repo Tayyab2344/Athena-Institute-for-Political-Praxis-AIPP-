@@ -22,12 +22,11 @@ export default function AdminPageHeader({
   badge,
 }: AdminPageHeaderProps) {
   return (
-    <div className="bg-white rounded-xl border border-[#D9DEE2] shadow-xs p-5 sm:p-6 mb-6">
-      {/* Optional Breadcrumbs */}
+    <div className="pb-5 mb-6 border-b border-[#D9DEE2]">
       {breadcrumbs && breadcrumbs.length > 0 && (
         <nav
           aria-label="Breadcrumb"
-          className="flex items-center gap-1.5 text-xs text-[#64717C] mb-3"
+          className="flex items-center gap-1.5 text-xs text-[#64717C] mb-2"
         >
           {breadcrumbs.map((crumb, idx) => {
             const isLast = idx === breadcrumbs.length - 1;
@@ -61,11 +60,10 @@ export default function AdminPageHeader({
         </nav>
       )}
 
-      {/* Main Header Row */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
+        <div className="min-w-0">
           <div className="flex items-center gap-2.5 flex-wrap">
-            <h1 className="font-serif text-2xl sm:text-3xl font-medium tracking-tight text-[#081D2E]">
+            <h1 className="font-serif text-2xl sm:text-[26px] font-medium tracking-tight text-[#081D2E]">
               {title}
             </h1>
             {badge && <div>{badge}</div>}
@@ -86,4 +84,3 @@ export default function AdminPageHeader({
     </div>
   );
 }
-

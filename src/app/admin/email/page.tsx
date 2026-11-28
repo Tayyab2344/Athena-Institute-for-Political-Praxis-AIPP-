@@ -106,26 +106,20 @@ export default async function AdminEmailPage() {
   }));
 
   return (
-    <div className="p-6 md:p-8 space-y-6 max-w-7xl mx-auto">
-      <div className="border-b border-[#E2E8F0] pb-5">
-        <div className="flex items-center gap-2 text-xs text-[#64748B] mb-1">
-          <span>Admin</span>
-          <span>/</span>
-          <span className="text-[#081D2E] font-medium">SMTP & Outbox Diagnostics</span>
-        </div>
+    <div className="space-y-6">
+      <div className="border-b border-[#D9DEE2] pb-5">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#081D2E] flex items-center gap-2.5">
-              <Mail className="w-6 h-6 text-[#B09C4B]" />
-              SMTP Infrastructure & Controlled Testing
+            <h1 className="font-serif text-2xl sm:text-[26px] font-medium tracking-tight text-[#081D2E]">
+              Email &amp; SMTP Diagnostics
             </h1>
-            <p className="text-xs text-[#64748B] mt-1">
-              Verify Nodemailer 10.5.0 SMTP connectivity, transport security, and execute controlled test dispatches via the PostgreSQL EmailOutbox.
+            <p className="text-xs sm:text-sm text-[#64717C] mt-1">
+              Verify SMTP connectivity, transport security, and inspect EmailOutbox queue reconciliation.
             </p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center px-2.5 py-1 rounded text-[11px] font-bold bg-[#081D2E]/10 text-[#081D2E]">
-              Role: SUPER_ADMIN
+            <span className="inline-flex items-center px-2.5 py-1 rounded-md text-[11px] font-medium bg-white border border-[#D9DEE2] text-[#243748]">
+              Super Administrator Access
             </span>
           </div>
         </div>

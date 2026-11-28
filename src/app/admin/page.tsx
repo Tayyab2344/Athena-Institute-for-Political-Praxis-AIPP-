@@ -5,25 +5,89 @@ import {
   BookOpen,
   Plus,
   ArrowRight,
-  ExternalLink,
-  ShieldCheck,
+  ArrowUpRight,
   Layers,
   Inbox,
   Image as ImageIcon,
   Mail,
-  CheckCircle2,
-  Sparkles,
+  PenSquare,
+  Calendar,
+  ArrowRightLeft,
+  Users,
   GraduationCap,
+  Clock,
+  Activity,
 } from "lucide-react";
-import { AdminRole, InquiryStatus } from "@prisma/client";
+import { AdminRole, ContentStatus, EmailStatus, InquiryStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getAdminSessionFromCookies } from "@/lib/auth/session";
 import { hasPermission } from "@/lib/auth/permissions";
 
 export const metadata = {
-  title: "Dashboard Console | AIPP Admin",
+  title: "Overview | AIPP Admin",
   description: "Executive Administration Console for Athena Institute for Political Praxis.",
 };
+
+function formatShortDate(date: Date | string): string {
+  try {
+    return new Date(date).toLocaleDateString("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+    });
+  } catch {
+    return "—";
+  }
+}
+
+function getInquiryStatusChip(status: string) {
+  switch (status) {
+    case "NEW":
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200/80 text-[11px] font-medium">
+          <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+          New
+        </span>
+      );
+    case "IN_PROGRESS":
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200/80 text-[11px] font-medium">
+          <span className="w-1.5 h-1.5 rounded-full bg-sky-500" />
+          In Progress
+        </span>
+      );
+    case "AWAITING_RESPONSE":
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-200/80 text-[11px] font-medium">
+          Awaiting Reply
+        </span>
+      );
+    case "RESOLVED":
+      return (
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-200/80 text-[11px] font-medium">
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+          Resolved
+        </span>
+      );
+    default:
+      return (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">
+          {status}
+        </span>
+      );
+  }
+}
+
+function formatRoleLabel(role: AdminRole): string {
+  switch (role) {
+    case AdminRole.SUPER_ADMIN:
+      return "Super Administrator";
+    case AdminRole.EDITOR:
+      return "Senior Editor";
+    case AdminRole.INQUIRY_MANAGER:
+      return "Secretariat Manager";
+  }
+}
 
 export default async function AdminDashboardPage() {
   const sessionData = await getAdminSessionFromCookies();
@@ -32,876 +96,800 @@ export default async function AdminDashboardPage() {
   }
 
   const { user } = sessionData;
+  const now = new Date();
 
+  const canManagePerspectives = hasPermission(user.role, "manage_perspectives");
+  const canManagePrograms = hasPermission(user.role, "manage_programs");
+  const canManageEvents = hasPermission(user.role, "manage_events");
+  const canManageSiteContent = hasPermission(user.role, "manage_site_content");
   const canManagePubs = hasPermission(user.role, "manage_publications");
   const canManageJournals = hasPermission(user.role, "manage_journals");
   const canManageAuthors = hasPermission(user.role, "manage_authors");
-  const canManageUsers = hasPermission(user.role, "manage_users");
-  const canUpload = hasPermission(user.role, "upload_files");
   const canViewMedia = hasPermission(user.role, "view_media");
   const canViewInquiries = hasPermission(user.role, "view_inquiries");
-  const canManageInquiries = hasPermission(user.role, "manage_inquiries");
+  const canViewSubscribers = hasPermission(user.role, "view_subscribers");
+  const canManageSecurity = hasPermission(user.role, "manage_security");
 
-  // Query actual operational counts from database
+  const canSeeEditorial =
+    canManagePerspectives ||
+    canManagePrograms ||
+    canManageEvents ||
+    canManageSiteContent ||
+    canManagePubs;
+
   const [
-    totalPublications,
-    publishedPublications,
-    draftPublications,
-    totalJournals,
-    totalIssues,
-    totalAuthors,
-    totalActiveAdmins,
-    totalInquiries,
-    newInquiries,
-    inProgressInquiries,
+    perspectivesTotal,
+    perspectivesPublished,
+    perspectivesDraft,
+    perspectivesScheduled,
+    programsTotal,
+    programsPublished,
+    eventsTotal,
+    eventsPublished,
+    upcomingEventsCount,
+    upcomingEvents,
+    pubsTotal,
+    pubsPublished,
+    journalsTotal,
+    issuesTotal,
+    authorsTotal,
+    siteContentTotal,
+    siteContentPublished,
+    siteContentRows,
+    redirectsTotal,
+    redirectsActive,
+    mediaTotal,
+    mediaAttached,
+    subscribersTotal,
+    subscribersActive,
+    inquiriesTotal,
+    inquiriesNew,
+    inquiriesInProgress,
     recentInquiries,
+    recentActivities,
+    outboxPending,
+    outboxFailed,
+    outboxAccepted,
   ] = await Promise.all([
-    prisma.publication.count().catch(() => 0),
-    prisma.publication.count({ where: { status: "PUBLISHED" } }).catch(() => 0),
-    prisma.publication.count({ where: { status: "DRAFT" } }).catch(() => 0),
-    prisma.journal.count().catch(() => 0),
-    prisma.journalIssue.count().catch(() => 0),
-    prisma.author.count().catch(() => 0),
-    prisma.adminUser.count({ where: { status: "ACTIVE" } }).catch(() => 1),
+    canSeeEditorial ? prisma.perspective.count().catch(() => 0) : 0,
+    canSeeEditorial ? prisma.perspective.count({ where: { status: ContentStatus.PUBLISHED } }).catch(() => 0) : 0,
+    canSeeEditorial ? prisma.perspective.count({ where: { status: ContentStatus.DRAFT } }).catch(() => 0) : 0,
+    canSeeEditorial
+      ? prisma.perspective.count({ where: { status: ContentStatus.DRAFT, scheduledAt: { not: null } } }).catch(() => 0)
+      : 0,
+    canManagePrograms ? prisma.program.count().catch(() => 0) : 0,
+    canManagePrograms ? prisma.program.count({ where: { status: ContentStatus.PUBLISHED } }).catch(() => 0) : 0,
+    canManageEvents ? prisma.programEvent.count().catch(() => 0) : 0,
+    canManageEvents ? prisma.programEvent.count({ where: { status: ContentStatus.PUBLISHED } }).catch(() => 0) : 0,
+    canManageEvents
+      ? prisma.programEvent
+          .count({
+            where: {
+              status: ContentStatus.PUBLISHED,
+              isCancelled: false,
+              startDateTime: { gte: now },
+            },
+          })
+          .catch(() => 0)
+      : 0,
+    canManageEvents
+      ? prisma.programEvent
+          .findMany({
+            where: {
+              isCancelled: false,
+              startDateTime: { gte: now },
+            },
+            orderBy: { startDateTime: "asc" },
+            take: 4,
+            select: {
+              id: true,
+              title: true,
+              format: true,
+              status: true,
+              startDateTime: true,
+              timezone: true,
+              locationName: true,
+            },
+          })
+          .catch(() => [])
+      : [],
+    canManagePubs ? prisma.publication.count().catch(() => 0) : 0,
+    canManagePubs ? prisma.publication.count({ where: { status: ContentStatus.PUBLISHED } }).catch(() => 0) : 0,
+    canManageJournals ? prisma.journal.count().catch(() => 0) : 0,
+    canManageJournals ? prisma.journalIssue.count().catch(() => 0) : 0,
+    canManageAuthors ? prisma.author.count().catch(() => 0) : 0,
+    canManageSiteContent ? prisma.siteContent.count().catch(() => 0) : 0,
+    canManageSiteContent ? prisma.siteContent.count({ where: { publishedVersion: { gt: 0 } } }).catch(() => 0) : 0,
+    canManageSiteContent
+      ? prisma.siteContent
+          .findMany({
+            select: { publishedVersion: true, draftVersion: true },
+          })
+          .catch(() => [])
+      : [],
+    canManageSiteContent ? prisma.redirectRule.count().catch(() => 0) : 0,
+    canManageSiteContent ? prisma.redirectRule.count({ where: { isActive: true } }).catch(() => 0) : 0,
+    canViewMedia ? prisma.mediaAsset.count().catch(() => 0) : 0,
+    canViewMedia ? prisma.mediaAsset.count({ where: { status: "ATTACHED" } }).catch(() => 0) : 0,
+    canViewSubscribers ? prisma.newsletterSubscriber.count().catch(() => 0) : 0,
+    canViewSubscribers ? prisma.newsletterSubscriber.count({ where: { status: "ACTIVE" } }).catch(() => 0) : 0,
     canViewInquiries ? prisma.contactInquiry.count().catch(() => 0) : 0,
     canViewInquiries ? prisma.contactInquiry.count({ where: { status: InquiryStatus.NEW } }).catch(() => 0) : 0,
     canViewInquiries ? prisma.contactInquiry.count({ where: { status: InquiryStatus.IN_PROGRESS } }).catch(() => 0) : 0,
     canViewInquiries
-      ? prisma.contactInquiry.findMany({
-          take: 5,
-          orderBy: { createdAt: "desc" },
-          select: {
-            id: true,
-            referenceNumber: true,
-            fullName: true,
-            email: true,
-            inquiryType: true,
-            status: true,
-            createdAt: true,
-          },
-        }).catch(() => [])
+      ? prisma.contactInquiry
+          .findMany({
+            take: 5,
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              referenceNumber: true,
+              fullName: true,
+              inquiryType: true,
+              status: true,
+              createdAt: true,
+            },
+          })
+          .catch(() => [])
       : [],
+    canViewInquiries
+      ? prisma.inquiryActivity
+          .findMany({
+            take: 5,
+            orderBy: { createdAt: "desc" },
+            select: {
+              id: true,
+              action: true,
+              createdAt: true,
+              inquiry: {
+                select: { id: true, referenceNumber: true },
+              },
+              adminUser: {
+                select: { name: true },
+              },
+            },
+          })
+          .catch(() => [])
+      : [],
+    canManageSecurity ? prisma.emailOutbox.count({ where: { status: EmailStatus.PENDING } }).catch(() => 0) : 0,
+    canManageSecurity ? prisma.emailOutbox.count({ where: { status: EmailStatus.FAILED } }).catch(() => 0) : 0,
+    canManageSecurity ? prisma.emailOutbox.count({ where: { status: EmailStatus.ACCEPTED_BY_SMTP } }).catch(() => 0) : 0,
   ]);
 
-  const activeModuleCount =
-    (canManagePubs ? 1 : 0) +
-    (canManageJournals ? 1 : 0) +
-    (canManageAuthors ? 1 : 0) +
-    (canViewMedia ? 1 : 0) +
-    (canViewInquiries ? 1 : 0);
+  const siteContentUnpublishedEdits = siteContentRows.filter(
+    (r) => r.draftVersion > r.publishedVersion
+  ).length;
 
-  const getRoleBadge = (role: AdminRole) => {
-    switch (role) {
-      case AdminRole.SUPER_ADMIN:
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#B09C4B]/15 text-[#6D5D25] border border-[#B09C4B]/40 text-xs font-sans font-semibold uppercase tracking-wider">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#B09C4B]" />
-            Super Administrator
-          </span>
-        );
-      case AdminRole.EDITOR:
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#0D2C49]/10 text-[#0D2C49] border border-[#0D2C49]/20 text-xs font-sans font-semibold uppercase tracking-wider">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#0D2C49]" />
-            Editor
-          </span>
-        );
-      case AdminRole.INQUIRY_MANAGER:
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-xs font-sans font-semibold uppercase tracking-wider">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-            Inquiry Manager
-          </span>
-        );
-    }
-  };
-
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case "NEW":
-        return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-semibold uppercase tracking-wider">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-            New
-          </span>
-        );
-      case "IN_PROGRESS":
-        return (
-          <span className="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 border border-blue-200 text-[10px] font-semibold uppercase tracking-wider">
-            In Progress
-          </span>
-        );
-      case "RESOLVED":
-        return (
-          <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-semibold uppercase tracking-wider">
-            Resolved
-          </span>
-        );
-      default:
-        return <span className="text-[10px] font-semibold uppercase tracking-wider">{status}</span>;
-    }
-  };
+  const editorialInventoryRows = [
+    canManagePerspectives && {
+      label: "Perspectives & Briefs",
+      href: "/admin/perspectives",
+      createHref: "/admin/perspectives/new",
+      icon: PenSquare,
+      published: perspectivesPublished,
+      draftOrPending: perspectivesDraft,
+      total: perspectivesTotal,
+      note: perspectivesScheduled > 0 ? `${perspectivesScheduled} scheduled` : "Live on portal",
+    },
+    canManagePrograms && {
+      label: "Strategic Programs",
+      href: "/admin/programs",
+      createHref: "/admin/programs/new",
+      icon: Layers,
+      published: programsPublished,
+      draftOrPending: Math.max(0, programsTotal - programsPublished),
+      total: programsTotal,
+      note: "Active cohorts & initiatives",
+    },
+    canManageEvents && {
+      label: "Events & Symposia",
+      href: "/admin/events",
+      createHref: "/admin/events/new",
+      icon: Calendar,
+      published: eventsPublished,
+      draftOrPending: Math.max(0, eventsTotal - eventsPublished),
+      total: eventsTotal,
+      note: `${upcomingEventsCount} upcoming published`,
+    },
+    canManageSiteContent && {
+      label: "Website Content",
+      href: "/admin/content",
+      createHref: "/admin/content/new",
+      icon: FileText,
+      published: siteContentPublished,
+      draftOrPending: siteContentUnpublishedEdits,
+      total: siteContentTotal,
+      note: siteContentUnpublishedEdits > 0 ? `${siteContentUnpublishedEdits} pending revisions` : "Synced with production",
+    },
+    canManagePubs && {
+      label: "Research Publications",
+      href: "/admin/publications",
+      createHref: "/admin/publications/new",
+      icon: FileText,
+      published: pubsPublished,
+      draftOrPending: Math.max(0, pubsTotal - pubsPublished),
+      total: pubsTotal,
+      note: "Research archive",
+    },
+    canManageJournals && {
+      label: "Journals & Issues",
+      href: "/admin/journals",
+      createHref: "/admin/journals/new",
+      icon: BookOpen,
+      published: journalsTotal,
+      draftOrPending: 0,
+      total: issuesTotal,
+      note: `${journalsTotal} journals · ${issuesTotal} issues`,
+    },
+    canManageAuthors && {
+      label: "Authors & Scholars",
+      href: "/admin/authors",
+      createHref: "/admin/authors/new",
+      icon: GraduationCap,
+      published: authorsTotal,
+      draftOrPending: 0,
+      total: authorsTotal,
+      note: "Fellows & contributors",
+    },
+  ].filter(Boolean) as Array<{
+    label: string;
+    href: string;
+    createHref: string;
+    icon: React.ElementType;
+    published: number;
+    draftOrPending: number;
+    total: number;
+    note: string;
+  }>;
 
   return (
-    <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto">
-      {/* 1. Welcome & Institutional Header */}
-      <section className="bg-white rounded-2xl border border-[#D9DEE2] shadow-xs p-6 sm:p-8">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <div className="flex items-center gap-3 flex-wrap">
-              <span className="text-[11px] font-sans uppercase tracking-[0.18em] text-[#B09C4B] font-semibold">
-                Athena Institute for Political Praxis
-              </span>
-              {getRoleBadge(user.role)}
-            </div>
-            <h1 className="font-serif text-2xl sm:text-3xl lg:text-4xl font-normal text-[#081D2E] tracking-tight">
-              Welcome back, {user.name}
-            </h1>
-            <p className="text-xs sm:text-sm font-sans text-[#64717C] max-w-2xl font-light leading-relaxed">
-              Executive CMS Console and central administrative operations. Manage institutional publications, 
-              journal issues, and incoming public inquiries with full audit logging.
-            </p>
+    <div className="space-y-6">
+      <div className="pb-5 border-b border-[#D9DEE2] flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+        <div>
+          <div className="flex items-center gap-2 text-xs text-[#64717C]">
+            <span className="font-medium text-[#0D2C49]">Athena Institute for Political Praxis</span>
+            <span>/</span>
+            <span>{formatRoleLabel(user.role)}</span>
           </div>
-
-          <div className="flex flex-col sm:flex-row lg:flex-col items-start lg:items-end gap-2.5 pt-4 lg:pt-0 border-t lg:border-t-0 border-[#D9DEE2]/60">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200/80 text-emerald-800 text-xs font-sans">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="font-medium">Active Database Session</span>
-            </div>
-            <span className="text-[11px] font-sans text-[#64717C]">
-              Signed in as: <strong className="text-[#081D2E] font-medium">{user.email}</strong>
-            </span>
-            <span className="text-[10px] font-sans text-[#64717C]">
-              Active Administrators: <strong className="text-[#081D2E] font-medium">{totalActiveAdmins}</strong>
-            </span>
-          </div>
+          <h1 className="font-serif text-2xl sm:text-[28px] font-medium text-[#081D2E] tracking-tight mt-1">
+            Welcome back, {user.name}
+          </h1>
         </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {canManagePerspectives && (
+            <Link
+              href="/admin/perspectives/new"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0D2C49] text-white hover:bg-[#081D2E] text-xs font-medium transition-colors"
+            >
+              <Plus className="w-3.5 h-3.5 text-[#B09C4B]" />
+              <span>New Perspective</span>
+            </Link>
+          )}
+          {canManageEvents && (
+            <Link
+              href="/admin/events/new"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-[#D9DEE2] hover:border-[#0D2C49]/40 text-[#081D2E] text-xs font-medium transition-colors"
+            >
+              <Calendar className="w-3.5 h-3.5 text-[#64717C]" />
+              <span>New Event</span>
+            </Link>
+          )}
+          {canViewInquiries && (
+            <Link
+              href="/admin/inquiries"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white border border-[#D9DEE2] hover:border-[#0D2C49]/40 text-[#081D2E] text-xs font-medium transition-colors"
+            >
+              <Inbox className="w-3.5 h-3.5 text-[#64717C]" />
+              <span>Inquiries Queue</span>
+            </Link>
+          )}
+        </div>
+      </div>
+
+      <section aria-label="Key Metrics" className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {canManagePerspectives && (
+          <Link
+            href="/admin/perspectives"
+            className="group bg-white rounded-xl border border-[#D9DEE2] hover:border-[#0D2C49]/40 p-4 transition-colors"
+          >
+            <div className="flex items-center justify-between text-xs text-[#64717C]">
+              <span className="font-medium">Perspectives</span>
+              <PenSquare className="w-4 h-4 text-[#0D2C49]" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-serif font-semibold text-[#081D2E] tabular-nums">
+                {perspectivesPublished}
+              </span>
+              <span className="text-xs text-[#64717C]">published</span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#64717C]">
+              {perspectivesDraft} draft{perspectivesDraft === 1 ? "" : "s"} · {perspectivesTotal} total
+            </p>
+          </Link>
+        )}
+
+        {canManagePrograms && (
+          <Link
+            href="/admin/programs"
+            className="group bg-white rounded-xl border border-[#D9DEE2] hover:border-[#0D2C49]/40 p-4 transition-colors"
+          >
+            <div className="flex items-center justify-between text-xs text-[#64717C]">
+              <span className="font-medium">Programs & Events</span>
+              <Layers className="w-4 h-4 text-[#0D2C49]" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-serif font-semibold text-[#081D2E] tabular-nums">
+                {programsPublished}
+              </span>
+              <span className="text-xs text-[#64717C]">
+                program{programsPublished === 1 ? "" : "s"} live
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#64717C]">
+              {upcomingEventsCount} upcoming event{upcomingEventsCount === 1 ? "" : "s"} · {eventsTotal} total events
+            </p>
+          </Link>
+        )}
+
+        {canManageSiteContent && (
+          <Link
+            href="/admin/content"
+            className="group bg-white rounded-xl border border-[#D9DEE2] hover:border-[#0D2C49]/40 p-4 transition-colors"
+          >
+            <div className="flex items-center justify-between text-xs text-[#64717C]">
+              <span className="font-medium">Site Content & SEO</span>
+              <ArrowRightLeft className="w-4 h-4 text-[#B09C4B]" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-serif font-semibold text-[#081D2E] tabular-nums">
+                {siteContentPublished}
+              </span>
+              <span className="text-xs text-[#64717C]">
+                of {siteContentTotal} published
+              </span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#64717C]">
+              {redirectsActive} active redirects ({redirectsTotal} rules)
+            </p>
+          </Link>
+        )}
+
+        {canViewInquiries ? (
+          <Link
+            href="/admin/inquiries"
+            className="group bg-white rounded-xl border border-[#D9DEE2] hover:border-[#0D2C49]/40 p-4 transition-colors"
+          >
+            <div className="flex items-center justify-between text-xs text-[#64717C]">
+              <span className="font-medium">Secretariat Inquiries</span>
+              <Inbox className="w-4 h-4 text-[#0D2C49]" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-serif font-semibold text-[#081D2E] tabular-nums">
+                {inquiriesNew}
+              </span>
+              <span className="text-xs text-amber-700 font-medium">new awaiting review</span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#64717C]">
+              {inquiriesInProgress} in progress · {inquiriesTotal} total
+            </p>
+          </Link>
+        ) : (
+          canViewMedia && (
+            <Link
+              href="/admin/media"
+              className="group bg-white rounded-xl border border-[#D9DEE2] hover:border-[#0D2C49]/40 p-4 transition-colors"
+            >
+              <div className="flex items-center justify-between text-xs text-[#64717C]">
+                <span className="font-medium">Media Library</span>
+                <ImageIcon className="w-4 h-4 text-[#0D2C49]" />
+              </div>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="text-2xl font-serif font-semibold text-[#081D2E] tabular-nums">
+                  {mediaTotal}
+                </span>
+                <span className="text-xs text-[#64717C]">assets indexed</span>
+              </div>
+              <p className="mt-1.5 text-[11px] text-[#64717C]">
+                {mediaAttached} attached to CMS records
+              </p>
+            </Link>
+          )
+        )}
+
+        {!canSeeEditorial && canViewSubscribers && (
+          <Link
+            href="/admin/subscribers"
+            className="group bg-white rounded-xl border border-[#D9DEE2] hover:border-[#0D2C49]/40 p-4 transition-colors"
+          >
+            <div className="flex items-center justify-between text-xs text-[#64717C]">
+              <span className="font-medium">Newsletter Subscribers</span>
+              <Users className="w-4 h-4 text-[#0D2C49]" />
+            </div>
+            <div className="mt-2 flex items-baseline gap-2">
+              <span className="text-2xl font-serif font-semibold text-[#081D2E] tabular-nums">
+                {subscribersActive}
+              </span>
+              <span className="text-xs text-emerald-700 font-medium">verified active</span>
+            </div>
+            <p className="mt-1.5 text-[11px] text-[#64717C]">
+              {subscribersTotal} total subscriber records
+            </p>
+          </Link>
+        )}
       </section>
 
-      {/* 2. Operational Quick Access (Implemented CMS Modules) */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="font-serif text-lg sm:text-xl font-normal text-[#081D2E]">
-              Operational Modules
-            </h2>
-            <p className="text-xs font-sans text-[#64717C] font-light">
-              Active administrative modules with live database persistence.
-            </p>
-          </div>
-          <span className="text-[11px] font-sans text-emerald-700 font-medium px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200">
-            {activeModuleCount} Modules Active
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 sm:gap-6">
-          {/* Card 1: Requests & Inquiries (Visible to Super Admin & Inquiry Manager) */}
-          {canViewInquiries && (
-            <div className="bg-white rounded-2xl border border-[#D9DEE2] shadow-xs p-5 sm:p-6 flex flex-col justify-between hover:border-[#0D2C49]/40 transition-colors">
-              <div className="space-y-4">
-                <div className="flex items-start justify-between gap-4">
-                  <div className="p-3 rounded-xl bg-[#0D2C49]/5 border border-[#0D2C49]/10 text-[#0D2C49]">
-                    <Inbox className="w-6 h-6" />
-                  </div>
-                  <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-sans font-semibold uppercase tracking-wider">
-                    Phase 3 Active
-                  </span>
-                </div>
-
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 space-y-6">
+          {canSeeEditorial && (
+            <section className="bg-white rounded-xl border border-[#D9DEE2] overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#D9DEE2] flex items-center justify-between gap-4">
                 <div>
-                  <h3 className="font-serif text-lg font-medium text-[#081D2E]">
-                    Requests &amp; Inquiries
-                  </h3>
-                  <p className="text-xs font-sans text-[#64717C] mt-1 leading-relaxed font-light">
-                    Public contact submissions, partnership requests, and diplomatic applications.
+                  <h2 className="text-sm font-semibold text-[#081D2E]">
+                    Content Publication Status
+                  </h2>
+                  <p className="text-xs text-[#64717C]">
+                    Live inventory across institutional editorial modules
                   </p>
                 </div>
-
-                {/* Real DB Metrics */}
-                <div className="grid grid-cols-3 gap-2 py-3 px-3 rounded-xl bg-[#F7F7F7] border border-[#D9DEE2]/60 text-center">
-                  <div>
-                    <span className="block text-base sm:text-lg font-serif font-semibold text-[#081D2E]">
-                      {totalInquiries}
-                    </span>
-                    <span className="text-[10px] font-sans text-[#64717C] uppercase tracking-wider">
-                      Total
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-base sm:text-lg font-serif font-semibold text-amber-600">
-                      {newInquiries}
-                    </span>
-                    <span className="text-[10px] font-sans text-[#64717C] uppercase tracking-wider">
-                      New
-                    </span>
-                  </div>
-                  <div>
-                    <span className="block text-base sm:text-lg font-serif font-semibold text-blue-600">
-                      {inProgressInquiries}
-                    </span>
-                    <span className="text-[10px] font-sans text-[#64717C] uppercase tracking-wider">
-                      Active
-                    </span>
-                  </div>
-                </div>
+                {canViewMedia && (
+                  <Link
+                    href="/admin/media"
+                    className="text-xs font-medium text-[#0D2C49] hover:underline inline-flex items-center gap-1"
+                  >
+                    <span>Media ({mediaTotal})</span>
+                    <ArrowUpRight className="w-3.5 h-3.5" />
+                  </Link>
+                )}
               </div>
 
-              <div className="pt-5 mt-4 border-t border-[#D9DEE2]/60">
+              <div className="divide-y divide-[#D9DEE2]/70">
+                {editorialInventoryRows.map((row) => {
+                  const Icon = row.icon;
+                  return (
+                    <div
+                      key={row.href}
+                      className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-[#FAFBFD] transition-colors"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="w-8 h-8 rounded-lg bg-[#F7F7F7] border border-[#D9DEE2] flex items-center justify-center text-[#0D2C49] shrink-0">
+                          <Icon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <Link
+                            href={row.href}
+                            className="text-xs font-medium text-[#081D2E] hover:text-[#0D2C49] hover:underline truncate block"
+                          >
+                            {row.label}
+                          </Link>
+                          <p className="text-[11px] text-[#64717C] truncate">
+                            {row.note}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <div className="text-right tabular-nums">
+                          <span className="text-xs font-semibold text-[#081D2E]">
+                            {row.published}
+                          </span>
+                          <span className="text-[11px] text-[#64717C] ml-1">live</span>
+                          {row.draftOrPending > 0 && (
+                            <span className="ml-2 inline-flex items-center px-1.5 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200/70 text-[10px] font-medium">
+                              {row.draftOrPending} draft
+                            </span>
+                          )}
+                        </div>
+                        <Link
+                          href={row.createHref}
+                          title={`Add new in ${row.label}`}
+                          aria-label={`Create in ${row.label}`}
+                          className="p-1.5 rounded-md border border-[#D9DEE2] text-[#64717C] hover:text-[#0D2C49] hover:border-[#0D2C49]/40 transition-colors"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                        </Link>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {canManageEvents && (
+            <section className="bg-white rounded-xl border border-[#D9DEE2] overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#D9DEE2] flex items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#081D2E]">
+                    Upcoming Events & Convenings
+                  </h2>
+                  <p className="text-xs text-[#64717C]">
+                    Scheduled institutional convenings in chronological order
+                  </p>
+                </div>
                 <Link
-                  href="/admin/inquiries"
-                  className="w-full px-4 py-2 rounded-lg bg-[#0D2C49] text-white hover:bg-[#081D2E] text-xs font-sans font-medium transition-colors flex items-center justify-center gap-2"
+                  href="/admin/events"
+                  className="text-xs font-medium text-[#0D2C49] hover:underline inline-flex items-center gap-1"
                 >
-                  <span>Manage Inquiries</span>
+                  <span>All Events</span>
                   <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
-            </div>
+
+              {upcomingEvents.length === 0 ? (
+                <div className="px-5 py-8 text-center">
+                  <Clock className="w-6 h-6 text-[#64717C]/60 mx-auto mb-2" />
+                  <p className="text-xs font-medium text-[#081D2E]">
+                    No upcoming events scheduled
+                  </p>
+                  <p className="text-[11px] text-[#64717C] mt-0.5 mb-3">
+                    Create a public roundtable or working session to populate the calendar.
+                  </p>
+                  <Link
+                    href="/admin/events/new"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#0D2C49] text-white text-xs font-medium hover:bg-[#081D2E]"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-[#B09C4B]" />
+                    <span>Schedule Event</span>
+                  </Link>
+                </div>
+              ) : (
+                <div className="divide-y divide-[#D9DEE2]/70">
+                  {upcomingEvents.map((ev) => (
+                    <Link
+                      key={ev.id}
+                      href={`/admin/events/${ev.id}/edit`}
+                      className="px-5 py-3 flex items-center justify-between gap-4 hover:bg-[#FAFBFD] transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-[#081D2E] truncate">
+                          {ev.title}
+                        </p>
+                        <p className="text-[11px] text-[#64717C] mt-0.5 truncate">
+                          {formatShortDate(ev.startDateTime)} · {ev.timezone}
+                          {ev.locationName ? ` · ${ev.locationName}` : ""}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="px-2 py-0.5 rounded bg-[#F7F7F7] border border-[#D9DEE2] text-[10px] font-medium text-[#243748]">
+                          {ev.format.replace("_", " ")}
+                        </span>
+                        <span
+                          className={`px-2 py-0.5 rounded text-[10px] font-medium border ${
+                            ev.status === ContentStatus.PUBLISHED
+                              ? "bg-emerald-50 text-emerald-800 border-emerald-200/80"
+                              : "bg-amber-50 text-amber-800 border-amber-200/80"
+                          }`}
+                        >
+                          {ev.status}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </section>
           )}
 
-          {/* Card 2: Research Publications (Visible to Super Admin & Editor) */}
-          <div className="bg-white rounded-2xl border border-[#D9DEE2] shadow-xs p-5 sm:p-6 flex flex-col justify-between hover:border-[#0D2C49]/40 transition-colors">
-            <div className="space-y-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="p-3 rounded-xl bg-[#0D2C49]/5 border border-[#0D2C49]/10 text-[#0D2C49]">
-                  <FileText className="w-6 h-6" />
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-sans font-semibold uppercase tracking-wider">
-                  Active CMS
-                </span>
-              </div>
-
-              <div>
-                <h3 className="font-serif text-lg font-medium text-[#081D2E]">
-                  Research &amp; Publications
-                </h3>
-                <p className="text-xs font-sans text-[#64717C] mt-1 leading-relaxed font-light">
-                  Peer-reviewed papers, policy briefs, institutional reports, and research archives.
-                </p>
-              </div>
-
-              {/* Real DB Metrics */}
-              <div className="grid grid-cols-3 gap-2 py-3 px-3 rounded-xl bg-[#F7F7F7] border border-[#D9DEE2]/60 text-center">
+          {canViewInquiries && !canSeeEditorial && (
+            <section className="bg-white rounded-xl border border-[#D9DEE2] overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#D9DEE2] flex items-center justify-between">
                 <div>
-                  <span className="block text-base sm:text-lg font-serif font-semibold text-[#081D2E]">
-                    {totalPublications}
-                  </span>
-                  <span className="text-[10px] font-sans text-[#64717C] uppercase tracking-wider">
-                    Total
-                  </span>
+                  <h2 className="text-sm font-semibold text-[#081D2E]">
+                    Recent Secretariat Activity
+                  </h2>
+                  <p className="text-xs text-[#64717C]">
+                    Latest triage actions recorded across inquiry threads
+                  </p>
                 </div>
-                <div>
-                  <span className="block text-base sm:text-lg font-serif font-semibold text-emerald-700">
-                    {publishedPublications}
-                  </span>
-                  <span className="text-[10px] font-sans text-[#64717C] uppercase tracking-wider">
-                    Published
-                  </span>
-                </div>
-                <div>
-                  <span className="block text-base sm:text-lg font-serif font-semibold text-amber-700">
-                    {draftPublications}
-                  </span>
-                  <span className="text-[10px] font-sans text-[#64717C] uppercase tracking-wider">
-                    Drafts
-                  </span>
-                </div>
+                <Activity className="w-4 h-4 text-[#64717C]" />
               </div>
-            </div>
-
-            <div className="pt-5 mt-4 border-t border-[#D9DEE2]/60 flex items-center gap-2">
-              {canManagePubs ? (
-                <>
-                  <Link
-                    href="/admin/publications"
-                    className="flex-1 px-4 py-2 rounded-lg bg-[#0D2C49] text-white hover:bg-[#081D2E] text-xs font-sans font-medium transition-colors flex items-center justify-center gap-2"
-                  >
-                    <span>Manage</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                  <Link
-                    href="/admin/publications/new"
-                    className="px-3 py-2 rounded-lg border border-[#D9DEE2] hover:border-[#0D2C49] text-[#081D2E] text-xs font-sans font-medium transition-colors flex items-center justify-center gap-1"
-                    title="Add new publication"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>New</span>
-                  </Link>
-                </>
+              {recentActivities.length === 0 ? (
+                <div className="px-5 py-8 text-center text-xs text-[#64717C]">
+                  No operational inquiry activity recorded yet.
+                </div>
               ) : (
-                <span className="text-xs text-[#64717C] italic">
-                  Restricted to Editors &amp; Super Administrators
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Card 3: Journals & Issues (Visible to Super Admin & Editor) */}
-          <div className="bg-white rounded-2xl border border-[#D9DEE2] shadow-xs p-5 sm:p-6 flex flex-col justify-between hover:border-[#0D2C49]/40 transition-colors">
-            <div className="space-y-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="p-3 rounded-xl bg-[#0D2C49]/5 border border-[#0D2C49]/10 text-[#0D2C49]">
-                  <BookOpen className="w-6 h-6" />
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-sans font-semibold uppercase tracking-wider">
-                  Active CMS
-                </span>
-              </div>
-
-              <div>
-                <h3 className="font-serif text-lg font-medium text-[#081D2E]">
-                  Journals &amp; Issues
-                </h3>
-                <p className="text-xs font-sans text-[#64717C] mt-1 leading-relaxed font-light">
-                  Institutional journals, volume compilations, tables of contents, and publication issues.
-                </p>
-              </div>
-
-              {/* Real DB Metrics */}
-              <div className="grid grid-cols-2 gap-2.5 py-3 px-3.5 rounded-xl bg-[#F7F7F7] border border-[#D9DEE2]/60 text-center">
-                <div>
-                  <span className="block text-base sm:text-lg font-serif font-semibold text-[#081D2E]">
-                    {totalJournals}
-                  </span>
-                  <span className="text-[10px] font-sans text-[#64717C] uppercase tracking-wider">
-                    Journals
-                  </span>
-                </div>
-                <div>
-                  <span className="block text-base sm:text-lg font-serif font-semibold text-[#081D2E]">
-                    {totalIssues}
-                  </span>
-                  <span className="text-[10px] font-sans text-[#64717C] uppercase tracking-wider">
-                    Compiled Issues
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-5 mt-4 border-t border-[#D9DEE2]/60 flex items-center gap-2">
-              {canManageJournals ? (
-                <>
-                  <Link
-                    href="/admin/journals"
-                    className="flex-1 px-4 py-2 rounded-lg bg-[#0D2C49] text-white hover:bg-[#081D2E] text-xs font-sans font-medium transition-colors flex items-center justify-center gap-2"
-                  >
-                    <span>Manage</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                  <Link
-                    href="/admin/journals/new"
-                    className="px-3 py-2 rounded-lg border border-[#D9DEE2] hover:border-[#0D2C49] text-[#081D2E] text-xs font-sans font-medium transition-colors flex items-center justify-center gap-1"
-                    title="Add new journal"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>New</span>
-                  </Link>
-                  <Link
-                    href="/journals"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="px-3 py-2 rounded-lg border border-[#D9DEE2] hover:border-[#0D2C49] text-[#081D2E] text-xs font-sans font-medium transition-colors flex items-center justify-center gap-1"
-                    title="View public journal archive"
-                  >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </Link>
-                </>
-              ) : (
-                <span className="text-xs text-[#64717C] italic">
-                  Restricted to Editors &amp; Super Administrators
-                </span>
-              )}
-            </div>
-          </div>
-
-          <div className="bg-white rounded-2xl border border-[#D9DEE2] shadow-xs p-5 sm:p-6 flex flex-col justify-between hover:border-[#0D2C49]/40 transition-colors">
-            <div className="space-y-4">
-              <div className="flex items-start justify-between gap-4">
-                <div className="p-3 rounded-xl bg-[#0D2C49]/5 border border-[#0D2C49]/10 text-[#0D2C49]">
-                  <GraduationCap className="w-6 h-6" />
-                </div>
-                <span className="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-sans font-semibold uppercase tracking-wider">
-                  Active CMS
-                </span>
-              </div>
-
-              <div>
-                <h3 className="font-serif text-lg font-medium text-[#081D2E]">
-                  Authors &amp; Scholars
-                </h3>
-                <p className="text-xs font-sans text-[#64717C] mt-1 leading-relaxed font-light">
-                  Institutional fellows, researchers, visiting scholars, and attributed paper authors.
-                </p>
-              </div>
-
-              <div className="grid grid-cols-1 py-3 px-3.5 rounded-xl bg-[#F7F7F7] border border-[#D9DEE2]/60 text-center">
-                <div>
-                  <span className="block text-base sm:text-lg font-serif font-semibold text-[#081D2E]">
-                    {totalAuthors}
-                  </span>
-                  <span className="text-[10px] font-sans text-[#64717C] uppercase tracking-wider">
-                    Total Scholars
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <div className="pt-5 mt-4 border-t border-[#D9DEE2]/60 flex items-center gap-2">
-              {canManageAuthors ? (
-                <>
-                  <Link
-                    href="/admin/authors"
-                    className="flex-1 px-4 py-2 rounded-lg bg-[#0D2C49] text-white hover:bg-[#081D2E] text-xs font-sans font-medium transition-colors flex items-center justify-center gap-2"
-                  >
-                    <span>Manage</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Link>
-                  <Link
-                    href="/admin/authors/new"
-                    className="px-3 py-2 rounded-lg border border-[#D9DEE2] hover:border-[#0D2C49] text-[#081D2E] text-xs font-sans font-medium transition-colors flex items-center justify-center gap-1"
-                    title="Add new author"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>New</span>
-                  </Link>
-                </>
-              ) : (
-                <span className="text-xs text-[#64717C] italic">
-                  Restricted to Editors &amp; Super Administrators
-                </span>
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Recent Inquiries Feed (For authorized users with inquiries permission) */}
-      {canViewInquiries && recentInquiries.length > 0 && (
-        <section className="bg-white rounded-2xl border border-[#D9DEE2] shadow-xs p-5 sm:p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="font-serif text-lg font-medium text-[#081D2E]">
-                Recent Inquiries Feed
-              </h2>
-              <p className="text-xs font-sans text-[#64717C] font-light">
-                Latest submissions from public website portals requiring Secretariat attention.
-              </p>
-            </div>
-            <Link
-              href="/admin/inquiries"
-              className="text-xs text-[#0D2C49] hover:underline font-medium flex items-center gap-1"
-            >
-              <span>View All Inquiries</span>
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs font-sans border-collapse">
-              <thead>
-                <tr className="bg-[#FAF9F5] border-b border-[#D9DEE2] text-[#64717C] uppercase tracking-wider text-[10px]">
-                  <th className="py-2.5 px-3 font-semibold">Reference</th>
-                  <th className="py-2.5 px-3 font-semibold">Submitter</th>
-                  <th className="py-2.5 px-3 font-semibold">Inquiry Type</th>
-                  <th className="py-2.5 px-3 font-semibold">Status</th>
-                  <th className="py-2.5 px-3 font-semibold">Received</th>
-                  <th className="py-2.5 px-3 font-semibold text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#D9DEE2]/60 text-[#081D2E]">
-                {recentInquiries.map((inq) => (
-                  <tr key={inq.id} className="hover:bg-slate-50/60">
-                    <td className="py-2.5 px-3 font-mono font-medium text-[11px] text-[#0D2C49]">
-                      <Link href={`/admin/inquiries/${inq.id}`} className="hover:underline">
-                        {inq.referenceNumber}
-                      </Link>
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <div className="font-medium text-[#081D2E] truncate max-w-[160px]">
-                        {inq.fullName}
+                <div className="divide-y divide-[#D9DEE2]/70">
+                  {recentActivities.map((act) => (
+                    <div key={act.id} className="px-5 py-3 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="text-xs text-[#081D2E] truncate">
+                          <span className="font-medium">{act.adminUser?.name || "System"}</span>{" "}
+                          <span className="text-[#64717C]">{act.action.toLowerCase()}</span>
+                        </p>
+                        <p className="text-[11px] text-[#64717C] font-mono">
+                          {act.inquiry.referenceNumber}
+                        </p>
                       </div>
-                      <div className="text-[10px] text-[#64717C] truncate max-w-[160px]">
-                        {inq.email}
+                      <span className="text-[11px] text-[#64717C] shrink-0">
+                        {formatShortDate(act.createdAt)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
+
+        <div className="lg:col-span-5 space-y-6">
+          {canViewInquiries && (
+            <section className="bg-white rounded-xl border border-[#D9DEE2] overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#D9DEE2] flex items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#081D2E]">
+                    Recent Inquiries
+                  </h2>
+                  <p className="text-xs text-[#64717C]">
+                    Latest submissions awaiting Secretariat action
+                  </p>
+                </div>
+                <Link
+                  href="/admin/inquiries"
+                  className="text-xs font-medium text-[#0D2C49] hover:underline inline-flex items-center gap-1"
+                >
+                  <span>View all</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
+
+              {recentInquiries.length === 0 ? (
+                <div className="px-5 py-8 text-center text-xs text-[#64717C]">
+                  No public inquiries received yet.
+                </div>
+              ) : (
+                <div className="divide-y divide-[#D9DEE2]/70">
+                  {recentInquiries.map((inq) => (
+                    <Link
+                      key={inq.id}
+                      href={`/admin/inquiries/${inq.id}`}
+                      className="px-5 py-3 flex items-center justify-between gap-3 hover:bg-[#FAFBFD] transition-colors"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-[11px] font-semibold text-[#0D2C49]">
+                            {inq.referenceNumber}
+                          </span>
+                          <span className="text-xs font-medium text-[#081D2E] truncate">
+                            {inq.fullName}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[#64717C] truncate mt-0.5">
+                          {inq.inquiryType} · {formatShortDate(inq.createdAt)}
+                        </p>
                       </div>
-                    </td>
-                    <td className="py-2.5 px-3 truncate max-w-[180px]">
-                      {inq.inquiryType}
-                    </td>
-                    <td className="py-2.5 px-3 whitespace-nowrap">
-                      {getStatusBadge(inq.status)}
-                    </td>
-                    <td className="py-2.5 px-3 text-[#64717C] text-[11px] whitespace-nowrap">
-                      {new Date(inq.createdAt).toLocaleDateString()}
-                    </td>
-                    <td className="py-2.5 px-3 text-right">
-                      <Link
-                        href={`/admin/inquiries/${inq.id}`}
-                        className="text-xs text-[#0D2C49] hover:underline font-medium"
-                      >
-                        Review →
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-      )}
-
-      {/* 4. Module Status Matrix (Real Development Status) */}
-      <section className="bg-white rounded-2xl border border-[#D9DEE2] shadow-xs p-6 sm:p-8 space-y-4">
-        <div>
-          <h2 className="font-serif text-lg sm:text-xl font-normal text-[#081D2E]">
-            System Architecture &amp; Module Implementation Matrix
-          </h2>
-          <p className="text-xs font-sans text-[#64717C] font-light mt-0.5">
-            Real implementation status across the 9 core institutional administrative modules.
-          </p>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs font-sans border-collapse">
-            <thead>
-              <tr className="border-b border-[#D9DEE2] text-[#64717C] uppercase tracking-wider text-[10px]">
-                <th className="py-3 px-3 font-semibold">Module</th>
-                <th className="py-3 px-3 font-semibold">Implementation Status</th>
-                <th className="py-3 px-3 font-semibold">Development Phase</th>
-                <th className="py-3 px-3 font-semibold">Authorized Roles</th>
-                <th className="py-3 px-3 font-semibold text-right">Action / Destination</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#D9DEE2]/60 text-[#081D2E]">
-              {/* 1. Dashboard */}
-              <tr className="hover:bg-[#F7F7F7]/60">
-                <td className="py-3 px-3 font-medium flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  Dashboard Console
-                </td>
-                <td className="py-3 px-3">
-                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold uppercase tracking-wider">
-                    Operational
-                  </span>
-                </td>
-                <td className="py-3 px-3 text-[#64717C]">Phase 2 (Active)</td>
-                <td className="py-3 px-3 text-[#64717C]">All Roles</td>
-                <td className="py-3 px-3 text-right">
-                  <span className="text-[#0D2C49] font-medium">Current Page</span>
-                </td>
-              </tr>
-
-              {/* 2. Research & Publications */}
-              <tr className="hover:bg-[#F7F7F7]/60">
-                <td className="py-3 px-3 font-medium flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  Research &amp; Publications
-                </td>
-                <td className="py-3 px-3">
-                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold uppercase tracking-wider">
-                    Operational
-                  </span>
-                </td>
-                <td className="py-3 px-3 text-[#64717C]">Phase 1</td>
-                <td className="py-3 px-3 text-[#64717C]">Super Admin, Editor</td>
-                <td className="py-3 px-3 text-right">
-                  <Link
-                    href="/admin/publications"
-                    className="text-[#0D2C49] hover:underline font-medium"
-                  >
-                    Open CMS →
-                  </Link>
-                </td>
-              </tr>
-
-              {/* 3. Journals */}
-              <tr className="hover:bg-[#F7F7F7]/60">
-                <td className="py-3 px-3 font-medium flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  Journals &amp; Issues
-                </td>
-                <td className="py-3 px-3">
-                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold uppercase tracking-wider">
-                    Operational
-                  </span>
-                </td>
-                <td className="py-3 px-3 text-[#64717C]">Phase 1</td>
-                <td className="py-3 px-3 text-[#64717C]">Super Admin, Editor</td>
-                <td className="py-3 px-3 text-right">
-                  <Link
-                    href="/admin/journals"
-                    className="text-[#0D2C49] hover:underline font-medium"
-                  >
-                    Open CMS →
-                  </Link>
-                </td>
-              </tr>
-
-              {/* 4. Requests & Inquiries (NOW OPERATIONAL IN PHASE 3!) */}
-              <tr className="hover:bg-[#F7F7F7]/60">
-                <td className="py-3 px-3 font-medium flex items-center gap-2 text-[#081D2E]">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  Requests &amp; Inquiries
-                </td>
-                <td className="py-3 px-3">
-                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold uppercase tracking-wider">
-                    Operational
-                  </span>
-                </td>
-                <td className="py-3 px-3 text-[#64717C]">Phase 3 (Active)</td>
-                <td className="py-3 px-3 text-[#64717C]">Super Admin, Inquiry Mgr</td>
-                <td className="py-3 px-3 text-right">
-                  {canViewInquiries ? (
-                    <Link
-                      href="/admin/inquiries"
-                      className="text-[#0D2C49] hover:underline font-medium"
-                    >
-                      Open Module →
+                      <div className="shrink-0">{getInquiryStatusChip(inq.status)}</div>
                     </Link>
-                  ) : (
-                    <span className="text-slate-400 italic">Restricted</span>
-                  )}
-                </td>
-              </tr>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
 
-              {/* 5. Blogs & Perspectives */}
-              <tr className="hover:bg-[#F7F7F7]/60">
-                <td className="py-3 px-3 font-medium flex items-center gap-2 text-slate-600">
-                  <span className="w-2 h-2 rounded-full bg-slate-300" />
-                  Blogs &amp; Perspectives
-                </td>
-                <td className="py-3 px-3">
-                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-semibold uppercase tracking-wider">
-                    Roadmap
-                  </span>
-                </td>
-                <td className="py-3 px-3 text-[#64717C]">Phase 4+</td>
-                <td className="py-3 px-3 text-[#64717C]">Super Admin, Editor</td>
-                <td className="py-3 px-3 text-right text-slate-400 italic">
-                  Planned Module
-                </td>
-              </tr>
+          {canManageSecurity && (
+            <section className="bg-white rounded-xl border border-[#D9DEE2] overflow-hidden">
+              <div className="px-5 py-3.5 border-b border-[#D9DEE2] flex items-center justify-between gap-4">
+                <div>
+                  <h2 className="text-sm font-semibold text-[#081D2E]">
+                    Email Outbox & Subscribers
+                  </h2>
+                  <p className="text-xs text-[#64717C]">
+                    Transactional SMTP queue & audience status
+                  </p>
+                </div>
+                <Link
+                  href="/admin/email"
+                  className="text-xs font-medium text-[#0D2C49] hover:underline inline-flex items-center gap-1"
+                >
+                  <span>Diagnostics</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </Link>
+              </div>
 
-              {/* 6. Programs */}
-              <tr className="hover:bg-[#F7F7F7]/60">
-                <td className="py-3 px-3 font-medium flex items-center gap-2 text-slate-600">
-                  <span className="w-2 h-2 rounded-full bg-slate-300" />
-                  Programs CMS
-                </td>
-                <td className="py-3 px-3">
-                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-semibold uppercase tracking-wider">
-                    Roadmap
-                  </span>
-                </td>
-                <td className="py-3 px-3 text-[#64717C]">Phase 4+</td>
-                <td className="py-3 px-3 text-[#64717C]">Super Admin, Editor</td>
-                <td className="py-3 px-3 text-right text-slate-400 italic">
-                  Planned Module
-                </td>
-              </tr>
+              <div className="p-4 grid grid-cols-3 gap-3 border-b border-[#D9DEE2]/70">
+                <div className="p-3 rounded-lg bg-[#F7F7F7] border border-[#D9DEE2]/70">
+                  <p className="text-[11px] text-[#64717C]">Accepted</p>
+                  <p className="text-lg font-serif font-semibold text-[#081D2E] tabular-nums mt-0.5">
+                    {outboxAccepted}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-[#F7F7F7] border border-[#D9DEE2]/70">
+                  <p className="text-[11px] text-[#64717C]">Pending</p>
+                  <p className="text-lg font-serif font-semibold text-amber-700 tabular-nums mt-0.5">
+                    {outboxPending}
+                  </p>
+                </div>
+                <div className="p-3 rounded-lg bg-[#F7F7F7] border border-[#D9DEE2]/70">
+                  <p className="text-[11px] text-[#64717C]">Failed</p>
+                  <p className="text-lg font-serif font-semibold text-rose-700 tabular-nums mt-0.5">
+                    {outboxFailed}
+                  </p>
+                </div>
+              </div>
 
-              {/* 7. Media Library */}
-              <tr className="hover:bg-[#F7F7F7]/60">
-                <td className="py-3 px-3 font-medium flex items-center gap-2 text-[#081D2E]">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
-                  Media Library (Cloudinary)
-                </td>
-                <td className="py-3 px-3">
-                  <span className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold uppercase tracking-wider">
-                    Operational
-                  </span>
-                </td>
-                <td className="py-3 px-3 text-[#64717C]">Phase 7 (Active)</td>
-                <td className="py-3 px-3 text-[#64717C]">Super Admin, Editor</td>
-                <td className="py-3 px-3 text-right">
-                  {canViewMedia ? (
-                    <Link
-                      href="/admin/media"
-                      className="text-[#0D2C49] hover:underline font-medium"
-                    >
-                      Open Library →
-                    </Link>
-                  ) : (
-                    <span className="text-slate-400 italic">Restricted</span>
-                  )}
-                </td>
-              </tr>
+              <div className="px-5 py-3 flex items-center justify-between text-xs">
+                <span className="text-[#64717C]">
+                  Active Subscribers:{" "}
+                  <strong className="text-[#081D2E] font-semibold">
+                    {subscribersActive}
+                  </strong>{" "}
+                  of {subscribersTotal}
+                </span>
+                <Link
+                  href="/admin/subscribers"
+                  className="font-medium text-[#0D2C49] hover:underline"
+                >
+                  Manage list →
+                </Link>
+              </div>
+            </section>
+          )}
 
-              {/* 8. Email & Newsletter */}
-              <tr className="hover:bg-[#F7F7F7]/60">
-                <td className="py-3 px-3 font-medium flex items-center gap-2 text-slate-600">
-                  <span className="w-2 h-2 rounded-full bg-slate-300" />
-                  Email &amp; Newsletter
-                </td>
-                <td className="py-3 px-3">
-                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-semibold uppercase tracking-wider">
-                    Roadmap
+          <section className="bg-white rounded-xl border border-[#D9DEE2] p-4 space-y-3">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-[#64717C]">
+              Administrative Shortcuts
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              {canManageSiteContent && (
+                <Link
+                  href="/admin/content"
+                  className="flex items-center justify-between px-3 py-2 rounded-lg border border-[#D9DEE2] hover:border-[#0D2C49]/40 hover:bg-[#FAFBFD] text-xs font-medium text-[#081D2E] transition-colors"
+                >
+                  <span>Website Content</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#64717C]" />
+                </Link>
+              )}
+              {canManageSiteContent && (
+                <Link
+                  href="/admin/redirects"
+                  className="flex items-center justify-between px-3 py-2 rounded-lg border border-[#D9DEE2] hover:border-[#0D2C49]/40 hover:bg-[#FAFBFD] text-xs font-medium text-[#081D2E] transition-colors"
+                >
+                  <span>URL Redirects</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#64717C]" />
+                </Link>
+              )}
+              {canViewMedia && (
+                <Link
+                  href="/admin/media"
+                  className="flex items-center justify-between px-3 py-2 rounded-lg border border-[#D9DEE2] hover:border-[#0D2C49]/40 hover:bg-[#FAFBFD] text-xs font-medium text-[#081D2E] transition-colors"
+                >
+                  <span>Media Library</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#64717C]" />
+                </Link>
+              )}
+              {canManageSecurity && (
+                <Link
+                  href="/admin/email"
+                  className="flex items-center justify-between px-3 py-2 rounded-lg border border-[#D9DEE2] hover:border-[#0D2C49]/40 hover:bg-[#FAFBFD] text-xs font-medium text-[#081D2E] transition-colors"
+                >
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mail className="w-3.5 h-3.5 text-[#64717C]" />
+                    SMTP Diagnostic
                   </span>
-                </td>
-                <td className="py-3 px-3 text-[#64717C]">Phase 4+</td>
-                <td className="py-3 px-3 text-[#64717C]">Super Admin</td>
-                <td className="py-3 px-3 text-right text-slate-400 italic">
-                  Planned Module
-                </td>
-              </tr>
-
-              {/* 9. Admin Settings */}
-              <tr className="hover:bg-[#F7F7F7]/60">
-                <td className="py-3 px-3 font-medium flex items-center gap-2 text-slate-600">
-                  <span className="w-2 h-2 rounded-full bg-slate-300" />
-                  Admin Settings &amp; Security
-                </td>
-                <td className="py-3 px-3">
-                  <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200 text-[10px] font-semibold uppercase tracking-wider">
-                    Roadmap
-                  </span>
-                </td>
-                <td className="py-3 px-3 text-[#64717C]">Phase 4+</td>
-                <td className="py-3 px-3 text-[#64717C]">Super Admin</td>
-                <td className="py-3 px-3 text-right text-slate-400 italic">
-                  Planned Module
-                </td>
-              </tr>
-            </tbody>
-          </table>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#64717C]" />
+                </Link>
+              )}
+              {canViewSubscribers && (
+                <Link
+                  href="/admin/subscribers"
+                  className="flex items-center justify-between px-3 py-2 rounded-lg border border-[#D9DEE2] hover:border-[#0D2C49]/40 hover:bg-[#FAFBFD] text-xs font-medium text-[#081D2E] transition-colors"
+                >
+                  <span>Subscribers</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#64717C]" />
+                </Link>
+              )}
+              {canViewInquiries && (
+                <Link
+                  href="/admin/inquiries"
+                  className="flex items-center justify-between px-3 py-2 rounded-lg border border-[#D9DEE2] hover:border-[#0D2C49]/40 hover:bg-[#FAFBFD] text-xs font-medium text-[#081D2E] transition-colors"
+                >
+                  <span>Inquiries Queue</span>
+                  <ArrowRight className="w-3.5 h-3.5 text-[#64717C]" />
+                </Link>
+              )}
+            </div>
+          </section>
         </div>
-      </section>
-
-      {/* 5. Upcoming Functionality Briefing & Authorization Profile */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        {/* Left: Upcoming Functionality Briefing */}
-        <section className="lg:col-span-2 bg-white rounded-2xl border border-[#D9DEE2] shadow-xs p-6 sm:p-7 space-y-4">
-          <div className="flex items-center gap-2.5">
-            <Sparkles className="w-4 h-4 text-[#B09C4B]" />
-            <h2 className="font-serif text-lg font-medium text-[#081D2E]">
-              Upcoming Functionality Roadmap
-            </h2>
-          </div>
-          <p className="text-xs font-sans text-[#64717C] font-light leading-relaxed">
-            The following modules are planned for subsequent development phases. They remain represented in the navigation shell 
-            as non-operational placeholders:
-          </p>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 pt-2">
-            <div className="p-3.5 rounded-xl bg-[#F7F7F7] border border-[#D9DEE2]/60 space-y-1">
-              <div className="flex items-center gap-2 text-[#081D2E] font-medium text-xs">
-                <Mail className="w-3.5 h-3.5 text-[#0D2C49]" />
-                <span>Email &amp; Newsletter</span>
-              </div>
-              <p className="text-[11px] text-[#64717C] font-light leading-relaxed">
-                SMTP email delivery, newsletter subscriber list management, and institutional communique dispatch.
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-[#F7F7F7] border border-[#D9DEE2]/60 space-y-1">
-              <div className="flex items-center gap-2 text-[#081D2E] font-medium text-xs">
-                <ImageIcon className="w-3.5 h-3.5 text-[#0D2C49]" />
-                <span>Media Library</span>
-              </div>
-              <p className="text-[11px] text-[#64717C] font-light leading-relaxed">
-                Centralized Cloudinary asset management for publication covers, documents, and event photo archives.
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-[#F7F7F7] border border-[#D9DEE2]/60 space-y-1">
-              <div className="flex items-center gap-2 text-[#081D2E] font-medium text-xs">
-                <Layers className="w-3.5 h-3.5 text-[#0D2C49]" />
-                <span>Programs &amp; Initiatives</span>
-              </div>
-              <p className="text-[11px] text-[#64717C] font-light leading-relaxed">
-                Leadership simulation workshops, diplomatic praxis fellowships, and summit schedules.
-              </p>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-[#F7F7F7] border border-[#D9DEE2]/60 space-y-1">
-              <div className="flex items-center gap-2 text-[#081D2E] font-medium text-xs">
-                <FileText className="w-3.5 h-3.5 text-[#0D2C49]" />
-                <span>Blogs &amp; Perspectives CMS</span>
-              </div>
-              <p className="text-[11px] text-[#64717C] font-light leading-relaxed">
-                Editorial commentary, op-eds, insights, and thought leadership articles.
-              </p>
-            </div>
-          </div>
-        </section>
-
-        {/* Right: Administrator Authorization Profile */}
-        <section className="bg-white rounded-2xl border border-[#D9DEE2] shadow-xs p-6 sm:p-7 space-y-4">
-          <div className="flex items-center gap-2 text-[#081D2E]">
-            <ShieldCheck className="w-4 h-4 text-[#0D2C49]" />
-            <h2 className="font-serif text-lg font-medium">
-              Your Permission Profile
-            </h2>
-          </div>
-
-          <div className="p-3 rounded-xl bg-[#F7F7F7] border border-[#D9DEE2]/60 space-y-1 text-xs">
-            <span className="text-[10px] font-sans uppercase tracking-wider text-[#64717C]">
-              Active Role
-            </span>
-            <p className="font-medium text-[#081D2E]">
-              {user.role.replace("_", " ")}
-            </p>
-          </div>
-
-          <div className="space-y-2 text-xs font-sans">
-            <div className="flex items-center justify-between py-1 border-b border-[#D9DEE2]/50">
-              <span className="text-[#64717C]">Manage Requests &amp; Inquiries</span>
-              {canManageInquiries ? (
-                <span className="text-emerald-700 font-medium flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Granted
-                </span>
-              ) : (
-                <span className="text-slate-400 italic">Prohibited</span>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between py-1 border-b border-[#D9DEE2]/50">
-              <span className="text-[#64717C]">Manage Publications</span>
-              {canManagePubs ? (
-                <span className="text-emerald-700 font-medium flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Granted
-                </span>
-              ) : (
-                <span className="text-slate-400 italic">Prohibited</span>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between py-1 border-b border-[#D9DEE2]/50">
-              <span className="text-[#64717C]">Manage Journals</span>
-              {canManageJournals ? (
-                <span className="text-emerald-700 font-medium flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Granted
-                </span>
-              ) : (
-                <span className="text-slate-400 italic">Prohibited</span>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between py-1 border-b border-[#D9DEE2]/50">
-              <span className="text-[#64717C]">Upload File Assets</span>
-              {canUpload ? (
-                <span className="text-emerald-700 font-medium flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Granted
-                </span>
-              ) : (
-                <span className="text-slate-400 italic">Prohibited</span>
-              )}
-            </div>
-
-            <div className="flex items-center justify-between py-1">
-              <span className="text-[#64717C]">Security &amp; Admin Users</span>
-              {canManageUsers ? (
-                <span className="text-emerald-700 font-medium flex items-center gap-1">
-                  <CheckCircle2 className="w-3.5 h-3.5" /> Granted
-                </span>
-              ) : (
-                <span className="text-slate-400 italic">Prohibited</span>
-              )}
-            </div>
-          </div>
-
-          <div className="pt-2 text-[11px] text-[#64717C] leading-normal font-light">
-            Backend authorization is authoritative and enforced at every API route and server action.
-          </div>
-        </section>
       </div>
     </div>
   );

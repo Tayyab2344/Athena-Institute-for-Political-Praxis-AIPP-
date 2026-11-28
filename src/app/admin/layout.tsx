@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { AdminStatus } from "@prisma/client";
 import { getAdminSessionFromCookies } from "@/lib/auth/session";
+import { evaluateAdminLayoutGuard } from "@/lib/auth/adminLayoutGuard";
 import AdminShell from "@/components/admin/AdminShell";
 
 export const metadata = {
@@ -27,24 +27,19 @@ export default async function AdminLayout({
   const headersList = await headers();
   const currentPath = headersList.get("x-admin-path") || "";
 
-  // If rendering the login page, bypass the admin navigation shell
-  if (currentPath.startsWith("/admin/login")) {
+  const sessionData = await getAdminSessionFromCookies();
+  const guard = evaluateAdminLayoutGuard({
+    currentPath,
+    user: sessionData?.user ?? null
+  });
+
+  if (guard.action === "BYPASS_LOGIN") {
     return <>{children}</>;
   }
 
-  // Authoritative server-side session check for all protected admin pages
-  const sessionData = await getAdminSessionFromCookies();
-  if (!sessionData) {
-    const fromParam = currentPath ? `?from=${encodeURIComponent(currentPath)}` : "";
-    redirect(`/admin/login${fromParam}`);
+  if (guard.action === "REDIRECT") {
+    redirect(guard.destination);
   }
 
-  const { user } = sessionData;
-
-  // Verify status is ACTIVE
-  if (user.status !== AdminStatus.ACTIVE) {
-    redirect("/admin/login?error=account_unavailable");
-  }
-
-  return <AdminShell user={user}>{children}</AdminShell>;
+  return <AdminShell user={guard.user}>{children}</AdminShell>;
 }

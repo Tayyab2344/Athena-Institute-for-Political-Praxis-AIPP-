@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Plus, Search, Edit3, Trash2, Eye, FileText, CheckCircle, Clock, Archive } from "lucide-react";
+import ApprovedResearchSummarizer from "@/components/admin/ai/ApprovedResearchSummarizer";
 
 interface PublicationItem {
   id: string;
@@ -22,6 +23,7 @@ export default function AdminPublicationsPage() {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("ALL");
   const [statusFilter, setStatusFilter] = useState("ALL");
+  const [canUseEditorialAi, setCanUseEditorialAi] = useState(false);
 
   const fetchPublications = async () => {
     setLoading(true);
@@ -42,6 +44,15 @@ export default function AdminPublicationsPage() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : {}))
+      .then((data: { permissions?: { use_editorial_ai?: boolean } }) => {
+        setCanUseEditorialAi(Boolean(data?.permissions?.use_editorial_ai));
+      })
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
@@ -112,6 +123,17 @@ export default function AdminPublicationsPage() {
           <span>New Publication</span>
         </Link>
       </div>
+
+      {canUseEditorialAi && (
+        <ApprovedResearchSummarizer
+          candidates={publications.map((pub) => ({
+            id: pub.id,
+            title: pub.title,
+            status: pub.status,
+            entityType: "PUBLICATION" as const
+          }))}
+        />
+      )}
 
       <div className="bg-white p-4 sm:p-6 rounded-2xl border border-[#0A192F]/10 space-y-4 shadow-sm">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">

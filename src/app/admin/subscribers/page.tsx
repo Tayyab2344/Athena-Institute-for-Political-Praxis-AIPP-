@@ -300,12 +300,12 @@ export default function AdminSubscribersPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="pb-5 border-b border-[#D9DEE2] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold font-serif text-[#081D2E] tracking-tight">
+          <h1 className="text-2xl sm:text-[26px] font-medium font-serif text-[#081D2E] tracking-tight">
             Newsletter Subscribers
           </h1>
-          <p className="text-xs font-sans text-slate-500 mt-1">
+          <p className="text-xs sm:text-sm font-sans text-[#64717C] mt-1">
             Institutional audience roster, consent audit trails, and double opt-in lifecycle management.
           </p>
         </div>
@@ -313,7 +313,7 @@ export default function AdminSubscribersPage() {
           type="button"
           onClick={() => refreshData()}
           disabled={loading}
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-white border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors shadow-2xs self-start sm:self-auto cursor-pointer"
+          className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white border border-[#D9DEE2] text-xs font-medium text-[#243748] hover:border-[#0D2C49]/40 transition-colors self-start sm:self-auto cursor-pointer"
         >
           <RotateCcw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
           Refresh
@@ -551,22 +551,20 @@ export default function AdminSubscribersPage() {
               <button
                 type="button"
                 onClick={() => setDetailTab("overview")}
-                className={`py-3 px-4 font-semibold border-b-2 cursor-pointer transition-colors ${
-                  detailTab === "overview"
-                    ? "border-[#B09C4B] text-[#081D2E]"
-                    : "border-transparent text-slate-500 hover:text-slate-700"
-                }`}
+                className={`py-3 px-4 font-semibold border-b-2 cursor-pointer transition-colors ${detailTab === "overview"
+                  ? "border-[#B09C4B] text-[#081D2E]"
+                  : "border-transparent text-slate-500 hover:text-slate-700"
+                  }`}
               >
                 Overview
               </button>
               <button
                 type="button"
                 onClick={() => setDetailTab("consents")}
-                className={`py-3 px-4 font-semibold border-b-2 flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  detailTab === "consents"
-                    ? "border-[#B09C4B] text-[#081D2E]"
-                    : "border-transparent text-slate-500 hover:text-slate-700"
-                }`}
+                className={`py-3 px-4 font-semibold border-b-2 flex items-center gap-1.5 cursor-pointer transition-colors ${detailTab === "consents"
+                  ? "border-[#B09C4B] text-[#081D2E]"
+                  : "border-transparent text-slate-500 hover:text-slate-700"
+                  }`}
               >
                 <FileCheck2 className="w-3.5 h-3.5" />
                 Consent Evidence ({subDetail?.consents?.length || 0})
@@ -574,11 +572,10 @@ export default function AdminSubscribersPage() {
               <button
                 type="button"
                 onClick={() => setDetailTab("activities")}
-                className={`py-3 px-4 font-semibold border-b-2 flex items-center gap-1.5 cursor-pointer transition-colors ${
-                  detailTab === "activities"
-                    ? "border-[#B09C4B] text-[#081D2E]"
-                    : "border-transparent text-slate-500 hover:text-slate-700"
-                }`}
+                className={`py-3 px-4 font-semibold border-b-2 flex items-center gap-1.5 cursor-pointer transition-colors ${detailTab === "activities"
+                  ? "border-[#B09C4B] text-[#081D2E]"
+                  : "border-transparent text-slate-500 hover:text-slate-700"
+                  }`}
               >
                 <History className="w-3.5 h-3.5" />
                 Lifecycle Audit ({subDetail?.activities?.length || 0})

@@ -316,32 +316,28 @@ export default function AdminInquiriesPage() {
   }
 
   return (
-    <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto">
-      {/* 1. Header Card */}
-      <div className="bg-white p-5 sm:p-7 rounded-2xl border border-[#D9DEE2] shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
+    <div className="space-y-6">
+      <div className="pb-5 border-b border-[#D9DEE2] flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 mb-1">
-            <span className="text-[10px] font-sans font-semibold uppercase tracking-[0.18em] text-[#B09C4B]">
-              Secretariat Operations
-            </span>
-            <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-800 text-[10px] font-semibold border border-emerald-200">
-              Phase 3 Active
+          <div className="flex items-center gap-2.5 flex-wrap">
+            <h1 className="font-serif text-2xl sm:text-[26px] text-[#081D2E] font-medium tracking-tight">
+              Requests &amp; Inquiries
+            </h1>
+            <span className="text-xs font-mono font-medium px-2 py-0.5 rounded-md bg-white border border-[#D9DEE2] text-[#243748]">
+              {totalCount} matching
             </span>
           </div>
-          <h1 className="font-serif text-2xl sm:text-3xl text-[#081D2E] font-normal tracking-tight">
-            Requests &amp; Inquiries Management
-          </h1>
-          <p className="text-xs font-sans text-[#64717C] font-light mt-1 max-w-2xl">
+          <p className="text-xs sm:text-sm font-sans text-[#64717C] mt-1 max-w-2xl">
             Triage, assign, and manage inquiries received from public portal forms, partnership proposals, and diplomatic applications.
           </p>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
           <button
             type="button"
             onClick={handleExportCsv}
             disabled={exporting || totalCount === 0}
-            className="px-4 py-2.5 rounded-lg border border-[#D9DEE2] hover:border-[#0D2C49] text-[#081D2E] text-xs font-sans font-medium transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shadow-2xs"
+            className="px-3.5 py-2 rounded-lg bg-white border border-[#D9DEE2] hover:border-[#0D2C49]/40 text-[#081D2E] text-xs font-sans font-medium transition-colors flex items-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             title="Export filtered inquiries as safe CSV"
           >
             <FileSpreadsheet className="w-4 h-4 text-[#0D2C49]" />

@@ -9,13 +9,19 @@ import { ShieldCheck, Lock, Mail, Eye, EyeOff, Loader2, ArrowLeft } from "lucide
 export default function AdminLoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const from = searchParams.get("from") || "/admin";
+  const rawFrom = searchParams.get("from") || "/admin";
+  const from = rawFrom.startsWith("/admin") && !rawFrom.startsWith("/admin/login") ? rawFrom : "/admin";
+  const errorParam = searchParams.get("error");
+  const initialError =
+    errorParam === "account_unavailable"
+      ? "Your administrator account is unavailable or suspended."
+      : "";
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState(initialError);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -131,7 +137,7 @@ export default function AdminLoginPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="name@aipp-praxis.org"
+                    placeholder="admin@aipp.org.pk"
                     disabled={isSubmitting}
                     className="w-full pl-10 pr-3.5 py-2.5 rounded-xl border border-[#0D2C49]/15 text-sm font-sans text-[#0D2C49] placeholder:text-[#64717C]/50 focus:outline-none focus:ring-2 focus:ring-[#B09C4B]/40 focus:border-[#B09C4B] transition-all bg-[#FDFCFB]"
                   />
