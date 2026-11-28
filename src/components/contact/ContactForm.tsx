@@ -143,7 +143,7 @@ export default function ContactForm() {
       const msg =
         err instanceof Error
           ? err.message
-          : "An unexpected network error occurred. Please try again or reach out to contact@aipp-praxis.org.";
+          : "An unexpected network error occurred. Please try again or reach out to contact@aipp.org.pk.";
       setApiErrorMessage(msg);
     } finally {
       setIsSubmitting(false);
@@ -169,7 +169,7 @@ export default function ContactForm() {
     const body = encodeURIComponent(
       `Official Inquiry to Athena Institute for Political Praxis\n\nName: ${formData.name}\nEmail: ${formData.email}\nOrganization: ${formData.organization || "N/A"}\nInquiry Type: ${formData.subject}\n\nMessage:\n${formData.message}`
     );
-    window.location.href = `mailto:contact@aipp-praxis.org?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:contact@aipp.org.pk?subject=${subject}&body=${body}`;
   };
 
   /* ═══ Success Confirmation Screen ═══ */

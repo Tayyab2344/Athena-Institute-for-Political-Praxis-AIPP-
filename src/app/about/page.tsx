@@ -1,58 +1,74 @@
-"use client";
+import { Metadata } from "next";
+import { getAdminSessionFromCookies } from "@/lib/auth/session";
+import { hasPermission } from "@/lib/auth/permissions";
+import { getPublicSiteContent, getSiteContentPreview } from "@/lib/siteContent/service";
+import AboutPageClient from "@/components/about/AboutPageClient";
+import JsonLd from "@/components/seo/JsonLd";
+import { constructMetadata } from "@/lib/seo/metadata";
+import { buildWebPageSchema, buildBreadcrumbSchema } from "@/lib/seo/jsonLd";
+import {
+  AboutHeroContent,
+  WhoWeAreContent,
+  MissionVisionContent,
+  ApproachContent
+} from "@/lib/siteContent/types";
 
-import { useState } from "react";
-import Navbar from "@/components/layout/Navbar";
-import Footer from "@/components/layout/Footer";
-import ContactModal from "@/components/ui/ContactModal";
-import AboutHero from "@/components/about/AboutHero";
-import WhoWeAreSection from "@/components/about/WhoWeAreSection";
-import MissionVisionSection from "@/components/about/MissionVisionSection";
-import ApproachSection from "@/components/about/ApproachSection";
-import AboutCtaSection from "@/components/about/AboutCtaSection";
+export const revalidate = 60;
 
-/* ─────────────────────────────────────────────────────────────
-   AIPP About Page: Minimal, Premium, and Editorial
-   - Strict 5-section structure matching homepage design system
-   - Section 1: About Hero
-   - Section 2: Who We Are
-   - Section 3: Mission and Vision
-   - Section 4: Our Approach
-   - Section 5: Closing CTA
-   - Reuses official Navbar, Footer, and ContactModal
-   ───────────────────────────────────────────────────────────── */
+export const metadata: Metadata = constructMetadata({
+  title: "About the Institute",
+  description: "The Athena Institute for Political Praxis connects rigorous policy research, strategic negotiation training, and public advocacy to ensure women hold decisive mandates in global governance.",
+  path: "/about",
+  type: "website"
+});
 
-export default function AboutPage() {
-  const [isContactOpen, setIsContactOpen] = useState(false);
+interface AboutPageProps {
+  searchParams: Promise<{
+    preview?: string;
+  }>;
+}
+
+export default async function AboutPage({ searchParams }: AboutPageProps) {
+  const resolvedParams = await searchParams;
+  let isPreview = false;
+
+  if (resolvedParams?.preview === "true") {
+    const session = await getAdminSessionFromCookies();
+    if (session && hasPermission(session.user.role, "manage_site_content")) {
+      isPreview = true;
+    }
+  }
+
+  const fetcher = isPreview ? getSiteContentPreview : getPublicSiteContent;
+
+  const [heroContent, whoWeAreContent, missionVisionContent, approachContent] = await Promise.all([
+    fetcher<AboutHeroContent>("about.hero"),
+    fetcher<WhoWeAreContent>("about.who_we_are"),
+    fetcher<MissionVisionContent>("about.mission_vision"),
+    fetcher<ApproachContent>("about.approach")
+  ]);
+
+  const aboutSchema = buildWebPageSchema({
+    title: "About the Institute | Athena Institute for Political Praxis",
+    description: "The Athena Institute for Political Praxis connects rigorous policy research, strategic negotiation training, and public advocacy to ensure women hold decisive mandates in global governance.",
+    path: "/about",
+    pageType: "AboutPage"
+  });
+
+  const breadcrumbSchema = buildBreadcrumbSchema([
+    { name: "About", item: "/about" }
+  ]);
 
   return (
-    <main className="min-h-screen bg-white text-[#081D2E] flex flex-col font-sans selection:bg-[#0D2C49] selection:text-white">
-      {/* Section 0: Global Navigation */}
-      <Navbar onOpenContact={() => setIsContactOpen(true)} />
-
-      {/* Section 1: About Hero */}
-      <AboutHero />
-
-      {/* Section 2: Who We Are */}
-      <WhoWeAreSection />
-
-      {/* Section 3: Mission and Vision */}
-      <MissionVisionSection />
-
-      {/* Section 4: Our Approach */}
-      <ApproachSection />
-
-      {/* Section 5: Closing CTA */}
-      <AboutCtaSection onOpenContact={() => setIsContactOpen(true)} />
-
-      {/* Section 6: Institutional Footer */}
-      <Footer onOpenContact={() => setIsContactOpen(true)} />
-
-      {/* Global Interactive Contact Modal */}
-      <ContactModal
-        isOpen={isContactOpen}
-        onClose={() => setIsContactOpen(false)}
-        defaultPathway="Institutional Collaboration"
+    <>
+      <JsonLd schema={[aboutSchema, breadcrumbSchema]} />
+      <AboutPageClient
+        heroContent={heroContent}
+        whoWeAreContent={whoWeAreContent}
+        missionVisionContent={missionVisionContent}
+        approachContent={approachContent}
+        isPreview={isPreview}
       />
-    </main>
+    </>
   );
 }

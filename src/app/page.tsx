@@ -1,65 +1,24 @@
-"use client";
+import type { Metadata } from "next";
+import HomePageClient from "@/components/home/HomePageClient";
+import JsonLd from "@/components/seo/JsonLd";
+import { constructMetadata } from "@/lib/seo/metadata";
+import { buildOrganizationSchema, buildWebSiteSchema } from "@/lib/seo/jsonLd";
 
-import { useState } from "react";
-import Navbar from "@/components/layout/Navbar";
-import HeroSection from "@/components/home/HeroSection";
-import AboutSection from "@/components/home/AboutSection";
-import OfferSection from "@/components/home/OfferSection";
-import ResearchPerspectivesSection from "@/components/home/ResearchPerspectivesSection";
-import ClosingCtaSection from "@/components/home/ClosingCtaSection";
-import Footer from "@/components/layout/Footer";
-import ContactModal from "@/components/ui/ContactModal";
+export const metadata: Metadata = constructMetadata({
+  title: "Women Shaping Global Governance, Diplomacy & Public Policy | AIPP",
+  description: "The Athena Institute for Political Praxis connects rigorous policy research, strategic negotiation training, and public advocacy to ensure women hold decisive mandates in global governance.",
+  path: "/",
+  type: "website"
+});
 
-/* ─────────────────────────────────────────────────────────────
-   AIPP Redesigned Homepage: Minimal, Premium, and Editorial
-   - Strict 7-section structure
-   - Less content, stronger visual impact
-   - Respected international institution working in women's leadership,
-     diplomacy, public policy, and empirical research
-   ───────────────────────────────────────────────────────────── */
-
-export default function Home() {
-  const [isContactOpen, setIsContactOpen] = useState(false);
-  const [contactPathway, setContactPathway] = useState("General Inquiry");
-
-  const handleOpenContact = (pathway?: string) => {
-    if (pathway) {
-      setContactPathway(pathway);
-    } else {
-      setContactPathway("General Inquiry");
-    }
-    setIsContactOpen(true);
-  };
+export default function HomePage() {
+  const organizationSchema = buildOrganizationSchema();
+  const webSiteSchema = buildWebSiteSchema();
 
   return (
-    <main className="min-h-screen bg-white text-[#081D2E] flex flex-col font-sans selection:bg-[#0D2C49] selection:text-white">
-      {/* Section 1: Navigation */}
-      <Navbar onOpenContact={() => handleOpenContact("General Inquiry")} />
-
-      {/* Section 2: Hero */}
-      <HeroSection />
-
-      {/* Section 3: About AIPP */}
-      <AboutSection />
-
-      {/* Section 4: What We Offer */}
-      <OfferSection />
-
-      {/* Section 5: Research and Perspectives */}
-      <ResearchPerspectivesSection />
-
-      {/* Section 6: Closing CTA */}
-      <ClosingCtaSection onOpenContact={handleOpenContact} />
-
-      {/* Section 7: Footer */}
-      <Footer onOpenContact={handleOpenContact} />
-
-      {/* Global Interactive Contact Modal */}
-      <ContactModal
-        isOpen={isContactOpen}
-        onClose={() => setIsContactOpen(false)}
-        defaultPathway={contactPathway}
-      />
-    </main>
+    <>
+      <JsonLd schema={[organizationSchema, webSiteSchema]} />
+      <HomePageClient />
+    </>
   );
 }

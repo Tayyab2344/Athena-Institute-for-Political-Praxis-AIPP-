@@ -93,7 +93,7 @@ export default function GetInvolvedPage() {
       setErrorMessage(
         err instanceof Error
           ? err.message
-          : "An unexpected network error occurred. Please contact Secretariat at contact@aipp-praxis.org."
+          : "An unexpected network error occurred. Please contact Secretariat at contact@aipp.org.pk."
       );
     } finally {
       setIsSubmitting(false);
@@ -105,7 +105,7 @@ export default function GetInvolvedPage() {
     const body = encodeURIComponent(
       `Name: ${formData.name}\nEmail: ${formData.email}\nOrganization: ${formData.organization}\nEngagement Pathway: ${formData.pathway}\n\nStatement of Interest:\n${formData.message}`
     );
-    window.location.href = `mailto:contact@aipp-praxis.org?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:contact@aipp.org.pk?subject=${subject}&body=${body}`;
   };
 
   const handleResetForm = () => {
@@ -826,7 +826,7 @@ export default function GetInvolvedPage() {
                 <div className="space-y-2 text-xs sm:text-sm text-[#243748]">
                   <div className="flex items-center gap-2.5">
                     <Mail className="w-4 h-4 text-[#0D2C49] shrink-0" />
-                    <span className="font-semibold text-[#0D2C49]">contact@aipp-praxis.org</span>
+                    <span className="font-semibold text-[#0D2C49]">contact@aipp.org.pk</span>
                   </div>
                   <p className="text-xs text-[#64717C] leading-relaxed pt-1">
                     Direct communications reviewed by the AIPP External Affairs Taskforce across Geneva, Vienna, and Washington, D.C.

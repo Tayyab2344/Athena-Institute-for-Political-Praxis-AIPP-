@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
+import { getCanonicalUrl } from "@/lib/seo/siteUrl";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || "https://aipp-institute.org";
   return {
     rules: {
       userAgent: "*",
@@ -9,13 +9,12 @@ export default function robots(): MetadataRoute.Robots {
       disallow: [
         "/admin",
         "/admin/",
-        "/api",
-        "/api/",
+        "/api/admin",
+        "/api/admin/",
         "/newsletter/verify",
-        "/newsletter/unsubscribe",
-      ],
+        "/newsletter/unsubscribe"
+      ]
     },
-    sitemap: `${baseUrl}/sitemap.xml`,
+    sitemap: getCanonicalUrl("/sitemap.xml")
   };
 }
-

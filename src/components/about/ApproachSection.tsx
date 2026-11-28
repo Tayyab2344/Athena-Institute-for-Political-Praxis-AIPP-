@@ -4,14 +4,9 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import Container from "@/components/ui/Container";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import { ApproachContent, ApproachPillar } from "@/lib/siteContent/types";
 
-/* ─────────────────────────────────────────────────────────────
-   About Page - Section 4: Our Approach
-   - Explains how AIPP approaches its work through existing verified pillars
-   - Compact editorial ledger with tight spacing
-   ───────────────────────────────────────────────────────────── */
-
-const APPROACH_PILLARS = [
+const DEFAULT_APPROACH_PILLARS: ApproachPillar[] = [
   {
     number: "01",
     phase: "Inquiry",
@@ -41,7 +36,16 @@ const APPROACH_PILLARS = [
   },
 ];
 
-export default function ApproachSection() {
+interface ApproachSectionProps {
+  content?: ApproachContent;
+}
+
+export default function ApproachSection({ content }: ApproachSectionProps) {
+  const eyebrow = content?.eyebrow || "Methodology & Practice";
+  const title = content?.title || "How we translate evidence into diplomatic impact.";
+  const subtitle = content?.subtitle || "AIPP operates across three interconnected disciplines, ensuring that research informs crisis preparation, and crisis preparation translates into institutional policy.";
+  const pillars = content?.pillars && content.pillars.length > 0 ? content.pillars : DEFAULT_APPROACH_PILLARS;
+
   return (
     <section
       id="approach"
@@ -49,7 +53,6 @@ export default function ApproachSection() {
       aria-label="Our Approach"
     >
       <Container wide>
-        {/* Section Header */}
         <ScrollReveal variant="fade-up" className="max-w-3xl mb-8 sm:mb-10">
           <div className="flex items-center gap-3 mb-3 sm:mb-4">
             <span className="h-px w-6 bg-[#B09C4B]" />
@@ -57,7 +60,7 @@ export default function ApproachSection() {
               className="text-xs sm:text-[0.8125rem] font-semibold tracking-wider text-[#0D2C49]"
               style={{ fontFamily: "var(--font-sans)" }}
             >
-              Methodology &amp; Practice
+              {eyebrow}
             </span>
           </div>
 
@@ -65,20 +68,19 @@ export default function ApproachSection() {
             className="text-3xl sm:text-4xl lg:text-[3rem] font-normal leading-[1.12] tracking-tight text-[#0D2C49]"
             style={{ fontFamily: "var(--font-serif)" }}
           >
-            How we translate evidence into diplomatic impact.
+            {title}
           </h2>
 
           <p
             className="mt-3 text-base sm:text-lg text-[#243748] font-normal leading-relaxed"
             style={{ fontFamily: "var(--font-sans)" }}
           >
-            AIPP operates across three interconnected disciplines, ensuring that research informs crisis preparation, and crisis preparation translates into institutional policy.
+            {subtitle}
           </p>
         </ScrollReveal>
 
-        {/* Editorial Progression Ledger */}
         <div className="divide-y divide-[#D9DEE2] border-y border-[#D9DEE2]">
-          {APPROACH_PILLARS.map((pillar, idx) => (
+          {pillars.map((pillar, idx) => (
             <ScrollReveal
               key={pillar.number}
               variant="fade-up"
@@ -86,8 +88,6 @@ export default function ApproachSection() {
               className="group relative py-6 sm:py-8 transition-colors duration-300 hover:bg-white"
             >
               <div className="grid grid-cols-1 md:grid-cols-12 gap-4 lg:gap-6 items-start md:items-center">
-                
-                {/* Index & Discipline Phase (3 cols) */}
                 <div className="md:col-span-3 flex items-center gap-3">
                   <span
                     className="text-2xl font-light text-[#B09C4B]"
@@ -103,7 +103,6 @@ export default function ApproachSection() {
                   </span>
                 </div>
 
-                {/* Title & Description (6 cols) */}
                 <div className="md:col-span-6 space-y-1">
                   <h3
                     className="text-xl sm:text-2xl font-normal text-[#0D2C49] leading-tight group-hover:text-[#081D2E] transition-colors"
@@ -119,7 +118,6 @@ export default function ApproachSection() {
                   </p>
                 </div>
 
-                {/* Action Link (3 cols) */}
                 <div className="md:col-span-3 flex justify-start md:justify-end">
                   <Link
                     href={pillar.href}
@@ -130,12 +128,10 @@ export default function ApproachSection() {
                     <ArrowUpRight className="h-4 w-4 text-[#B09C4B] group-hover:text-white transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                   </Link>
                 </div>
-
               </div>
             </ScrollReveal>
           ))}
         </div>
-
       </Container>
     </section>
   );

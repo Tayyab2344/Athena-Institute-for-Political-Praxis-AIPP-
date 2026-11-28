@@ -75,7 +75,7 @@ export default function ContactModal({ isOpen, onClose, defaultPathway = "Genera
       setErrorMessage(
         err instanceof Error
           ? err.message
-          : "An unexpected error occurred. Please contact us directly at contact@aipp-praxis.org."
+          : "An unexpected error occurred. Please contact us directly at contact@aipp.org.pk."
       );
     } finally {
       setIsSubmitting(false);

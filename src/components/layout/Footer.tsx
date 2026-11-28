@@ -6,15 +6,6 @@ import { ArrowUp, ArrowUpRight } from "lucide-react";
 import Container from "@/components/ui/Container";
 import FooterNewsletterForm from "@/components/newsletter/FooterNewsletterForm";
 
-/* ─────────────────────────────────────────────────────────────
-   Section 7: Footer
-   - Refined institutional footer
-   - Official AIPP logo and concise institutional description
-   - Essential navigation links with comfortable 15-16px text
-   - Verified contact information & locations
-   - Copyright and policy credentials
-   ───────────────────────────────────────────────────────────── */
-
 interface FooterProps {
   onOpenContact?: (pathway?: string) => void;
 }
@@ -25,7 +16,8 @@ const NAV_LINKS = [
   { label: "Research Archive", href: "/research" },
   { label: "Policy Journals", href: "/journals" },
   { label: "Strategic Programs", href: "/programs" },
-  { label: "Perspectives", href: "/#perspectives" },
+  { label: "Events & Symposia", href: "/events" },
+  { label: "Perspectives", href: "/perspectives" },
   { label: "Get Involved", href: "/get-involved" },
   { label: "Contact Us", href: "/contact" },
 ];
@@ -70,10 +62,7 @@ export default function Footer({ onOpenContact }: FooterProps) {
           </div>
         </div>
 
-        {/* Main Footer Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-10 lg:gap-12 pb-16 border-b border-white/10">
-          
-          {/* Column 1: Institutional Identity (5 cols) */}
           <div className="lg:col-span-5 space-y-4">
             <Link
               href="/"
@@ -113,7 +102,6 @@ export default function Footer({ onOpenContact }: FooterProps) {
             </p>
           </div>
 
-          {/* Column 2: Essential Navigation (4 cols) */}
           <div className="lg:col-span-4 space-y-3">
             <span
               className="text-xs font-semibold uppercase tracking-wider text-[#B09C4B] block"
@@ -136,7 +124,6 @@ export default function Footer({ onOpenContact }: FooterProps) {
             </ul>
           </div>
 
-          {/* Column 3: Contact & Locations (3 cols) */}
           <div className="lg:col-span-3 space-y-4">
             <span
               className="text-xs font-semibold uppercase tracking-wider text-[#B09C4B] block"
@@ -148,10 +135,10 @@ export default function Footer({ onOpenContact }: FooterProps) {
               <div>
                 <span className="block text-xs uppercase tracking-wider text-white/50">Inquiries</span>
                 <a
-                  href="mailto:contact@aipp-praxis.org"
+                  href="mailto:contact@aipp.org.pk"
                   className="text-white hover:text-[#B09C4B] transition-colors underline-offset-4 hover:underline"
                 >
-                  contact@aipp-praxis.org
+                  contact@aipp.org.pk
                 </a>
               </div>
 
@@ -174,7 +161,6 @@ export default function Footer({ onOpenContact }: FooterProps) {
 
         </div>
 
-        {/* Footer Bottom Bar */}
         <div className="pt-8 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs text-white/50 font-normal">
           <p>
             &copy; {new Date().getFullYear()} Athena Institute for Political Praxis (AIPP). All rights reserved.

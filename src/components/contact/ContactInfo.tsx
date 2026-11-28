@@ -1,18 +1,10 @@
 "use client";
 
-import { Mail, Globe2, ShieldCheck, Clock, Building, Compass } from "lucide-react";
-
-/* ─────────────────────────────────────────────────────────────
-   AIPP Verified Contact Coordinates & Institutional Channels
-   - Pure institutional verified coordinates
-   - Editorial structure with clear hierarchy
-   - No invented phone numbers or artificial addresses
-   ───────────────────────────────────────────────────────────── */
+import { Mail, Globe2, ShieldCheck, Clock } from "lucide-react";
 
 export default function ContactInfo() {
   return (
     <div className="space-y-8">
-      {/* Primary Channel Card */}
       <div className="bg-[#FAF9F5] border border-[#D9DEE2] rounded-3xl p-6 sm:p-8 space-y-6">
         <div className="space-y-2">
           <span
@@ -35,7 +27,6 @@ export default function ContactInfo() {
           </p>
         </div>
 
-        {/* Verified Email Link */}
         <div className="pt-2 border-t border-[#D9DEE2]/60">
           <div className="flex items-start gap-3.5">
             <div className="h-10 w-10 rounded-full bg-white border border-[#D9DEE2] flex items-center justify-center text-[#0D2C49] shrink-0 shadow-2xs">
@@ -46,11 +37,11 @@ export default function ContactInfo() {
                 Official Inquiries Desk
               </span>
               <a
-                href="mailto:contact@aipp-praxis.org"
+                href="mailto:contact@aipp.org.pk"
                 className="text-base sm:text-lg font-semibold text-[#0D2C49] hover:text-[#B09C4B] transition-colors underline-offset-4 hover:underline break-all"
                 style={{ fontFamily: "var(--font-sans)" }}
               >
-                contact@aipp-praxis.org
+                contact@aipp.org.pk
               </a>
               <p className="text-xs text-[#64717C] pt-0.5">
                 For research submissions, simulation briefings, partnerships, and executive delegations.
@@ -59,7 +50,6 @@ export default function ContactInfo() {
           </div>
         </div>
 
-        {/* Liaison Hubs */}
         <div className="pt-4 border-t border-[#D9DEE2]/60">
           <div className="flex items-start gap-3.5">
             <div className="h-10 w-10 rounded-full bg-white border border-[#D9DEE2] flex items-center justify-center text-[#0D2C49] shrink-0 shadow-2xs">
@@ -79,7 +69,6 @@ export default function ContactInfo() {
           </div>
         </div>
 
-        {/* Response Charter */}
         <div className="pt-4 border-t border-[#D9DEE2]/60">
           <div className="flex items-start gap-3.5">
             <div className="h-10 w-10 rounded-full bg-white border border-[#D9DEE2] flex items-center justify-center text-[#B09C4B] shrink-0 shadow-2xs">
@@ -100,7 +89,6 @@ export default function ContactInfo() {
         </div>
       </div>
 
-      {/* Pathway Guide */}
       <div className="bg-white border border-[#D9DEE2] rounded-3xl p-6 sm:p-8 space-y-4">
         <span
           className="text-xs font-semibold uppercase tracking-wider text-[#0D2C49] block"
@@ -148,17 +136,15 @@ export default function ContactInfo() {
         </div>
       </div>
 
-      {/* Institutional Assurance */}
       <div className="rounded-2xl border border-[#D9DEE2]/60 bg-[#FAF9F5]/70 p-5 text-xs text-[#64717C] space-y-1.5">
         <div className="flex items-center gap-2 text-[#0D2C49] font-semibold">
           <ShieldCheck className="h-4 w-4 text-[#B09C4B]" />
           <span>Institutional Confidentiality</span>
         </div>
         <p className="leading-relaxed">
-          Founded under the sole leadership of Tayyaba Atiq, AIPP conducts all institutional consultations under strict non-partisan governance and diplomatic discretion.
+          Founded under the leadership of Tayyaba Atiq, AIPP conducts all institutional consultations under strict non-partisan governance and diplomatic discretion.
         </p>
       </div>
     </div>
   );
 }
-

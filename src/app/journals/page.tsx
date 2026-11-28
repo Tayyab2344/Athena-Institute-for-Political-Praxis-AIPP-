@@ -5,6 +5,8 @@ import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import ContactModal from "@/components/ui/ContactModal";
+import JsonLd from "@/components/seo/JsonLd";
+import { buildWebPageSchema, buildBreadcrumbSchema } from "@/lib/seo/jsonLd";
 import { BookOpen, ArrowUpRight, Calendar } from "lucide-react";
 
 interface JournalIssue {
@@ -79,8 +81,19 @@ export default function PublicJournalsArchivePage() {
     loadJournals();
   }, []);
 
+  const webPageSchema = buildWebPageSchema({
+    title: "Academic Journals & Policy Issues",
+    description: "Peer-reviewed strategic publications, diplomatic journals, and archival research issues convened by the Athena Institute for Political Praxis.",
+    path: "/journals"
+  });
+
+  const breadcrumbSchema = buildBreadcrumbSchema([
+    { name: "Journals", item: "/journals" }
+  ]);
+
   return (
     <main className="min-h-screen bg-background text-foreground flex flex-col font-sans">
+      <JsonLd schema={[webPageSchema, breadcrumbSchema]} />
       <Navbar onOpenContact={() => setIsContactOpen(true)} />
 
       <section className="pt-36 pb-16 surface-muted border-b border-border">

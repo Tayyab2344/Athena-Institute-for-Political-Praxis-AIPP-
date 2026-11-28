@@ -60,7 +60,7 @@ export default function ConnectSection() {
       setErrorMessage(
         err instanceof Error
           ? err.message
-          : "An unexpected error occurred. Please contact us directly at contact@aipp-praxis.org."
+          : "An unexpected error occurred. Please contact us directly at contact@aipp.org.pk."
       );
     } finally {
       setIsSubmitting(false);
@@ -72,7 +72,7 @@ export default function ConnectSection() {
     const body = encodeURIComponent(
       `Name: ${formData.name}\nEmail: ${formData.email}\nInquiry Type: ${formData.inquiryType}\n\nMessage:\n${formData.message}`
     );
-    window.location.href = `mailto:contact@aipp-praxis.org?subject=${subject}&body=${body}`;
+    window.location.href = `mailto:contact@aipp.org.pk?subject=${subject}&body=${body}`;
   };
 
   const handleReset = () => {

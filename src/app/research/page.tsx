@@ -8,6 +8,8 @@ import Footer from "@/components/layout/Footer";
 import ContactModal from "@/components/ui/ContactModal";
 import Container from "@/components/ui/Container";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import JsonLd from "@/components/seo/JsonLd";
+import { buildWebPageSchema, buildBreadcrumbSchema } from "@/lib/seo/jsonLd";
 import { Publication } from "@/types";
 import {
   Search,
@@ -166,8 +168,19 @@ export default function PublicResearchLibraryPage() {
     setPage(1);
   };
 
+  const webPageSchema = buildWebPageSchema({
+    title: "Empirical Policy Research Hub",
+    description: "Independent empirical investigation, institutional audits, and geopolitical risk analysis equipping women negotiators with data-driven authority.",
+    path: "/research"
+  });
+
+  const breadcrumbSchema = buildBreadcrumbSchema([
+    { name: "Research", item: "/research" }
+  ]);
+
   return (
     <main className="min-h-screen bg-white text-[#081D2E] flex flex-col font-sans selection:bg-[#0D2C49] selection:text-white">
+      <JsonLd schema={[webPageSchema, breadcrumbSchema]} />
       {/* Global Navigation */}
       <Navbar onOpenContact={() => setIsContactOpen(true)} />
 

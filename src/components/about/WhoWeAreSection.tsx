@@ -3,16 +3,24 @@
 import Image from "next/image";
 import Container from "@/components/ui/Container";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import { WhoWeAreContent } from "@/lib/siteContent/types";
 
-/* ─────────────────────────────────────────────────────────────
-   About Page - Section 2: Who We Are
-   - Explains what AIPP is and what it does
-   - Explicitly features Tayyaba Atiq as Founder
-   - Uses local image asset to eliminate blank loading gaps
-   - Compact, intentional spacing (no excessive vertical voids)
-   ───────────────────────────────────────────────────────────── */
+interface WhoWeAreSectionProps {
+  content?: WhoWeAreContent;
+}
 
-export default function WhoWeAreSection() {
+export default function WhoWeAreSection({ content }: WhoWeAreSectionProps) {
+  const eyebrow = content?.eyebrow || "Who We Are";
+  const title = content?.title || "A non-partisan institute for serious ideas and decisive representation.";
+  const narrative1 = content?.narrative1 || "Founded by Tayyaba Atiq, the Athena Institute for Political Praxis (AIPP) operates at the intersection of international policy research, diplomatic simulation, and strategic advocacy.";
+  const narrative2 = content?.narrative2 || "We believe global governance becomes more stable, accountable, and durable when women participate directly in the design and execution of foreign policy. By connecting research, simulation training, and public advocacy, AIPP equips women leaders with the tools, evidence, and authority to lead enduring multilateral agreements.";
+  const founderName = content?.founderName || "Tayyaba Atiq";
+  const founderTitle = content?.founderTitle || "Founder, Athena Institute for Political Praxis";
+  const founderBio = content?.founderBio || "Leading AIPP's institutional mission to elevate women across diplomatic affairs, statecraft, empirical policy research, and multilateral decision-making worldwide.";
+  const imageUrl = content?.imageUrl || "/offer-women-summit.jpg";
+  const imageAlt = content?.imageAlt || "Women leaders in diplomatic dialogue at international peace summit";
+  const imageCaption = content?.imageCaption || "Bilateral Working Session · Geneva Policy Forum";
+
   return (
     <section
       id="who-we-are"
@@ -21,8 +29,6 @@ export default function WhoWeAreSection() {
     >
       <Container wide>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">
-          
-          {/* Left Column: Heading, Narrative & Founder Profile (7 cols) */}
           <ScrollReveal variant="fade-up" className="lg:col-span-7 space-y-6">
             <div className="flex items-center gap-3">
               <span className="h-px w-6 bg-[#B09C4B]" />
@@ -30,36 +36,33 @@ export default function WhoWeAreSection() {
                 className="text-xs sm:text-[0.8125rem] font-semibold tracking-wider text-[#0D2C49]"
                 style={{ fontFamily: "var(--font-sans)" }}
               >
-                Who We Are
+                {eyebrow}
               </span>
             </div>
 
-            {/* Section Heading: 44-56px Desktop */}
             <h2
               className="text-3xl sm:text-4xl lg:text-[3rem] font-normal leading-[1.12] tracking-tight text-[#0D2C49]"
               style={{ fontFamily: "var(--font-serif)" }}
             >
-              A non-partisan institute for serious ideas and decisive representation.
+              {title}
             </h2>
 
-            {/* Narrative */}
             <div className="space-y-4 max-w-2xl text-[#243748]">
               <p
                 className="text-base sm:text-lg leading-relaxed font-normal"
                 style={{ fontFamily: "var(--font-sans)" }}
               >
-                Founded by <strong className="font-semibold text-[#0D2C49]">Tayyaba Atiq</strong>, the Athena Institute for Political Praxis (AIPP) operates at the intersection of international policy research, diplomatic simulation, and strategic advocacy.
+                {narrative1}
               </p>
 
               <p
                 className="text-base sm:text-[1.0625rem] leading-relaxed font-normal"
                 style={{ fontFamily: "var(--font-sans)" }}
               >
-                We believe global governance becomes more stable, accountable, and durable when women participate directly in the design and execution of foreign policy. By connecting research, simulation training, and public advocacy, AIPP equips women leaders with the tools, evidence, and authority to lead enduring multilateral agreements.
+                {narrative2}
               </p>
             </div>
 
-            {/* Dedicated Founder Highlight Card */}
             <div className="border-l-2 border-[#B09C4B] bg-white p-5 sm:p-6 shadow-xs max-w-2xl">
               <span
                 className="text-[0.6875rem] font-semibold uppercase tracking-widest text-[#B09C4B] block"
@@ -71,32 +74,30 @@ export default function WhoWeAreSection() {
                 className="text-xl sm:text-2xl font-normal text-[#0D2C49] mt-1"
                 style={{ fontFamily: "var(--font-serif)" }}
               >
-                Tayyaba Atiq
+                {founderName}
               </h3>
               <p
                 className="text-xs font-semibold text-[#0D2C49] uppercase tracking-wider mt-0.5"
                 style={{ fontFamily: "var(--font-sans)" }}
               >
-                Founder, Athena Institute for Political Praxis
+                {founderTitle}
               </p>
               <p
                 className="text-sm text-[#243748] mt-2 leading-relaxed"
                 style={{ fontFamily: "var(--font-sans)" }}
               >
-                Leading AIPP&apos;s institutional mission to elevate women across diplomatic affairs, statecraft, empirical policy research, and multilateral decision-making worldwide.
+                {founderBio}
               </p>
             </div>
           </ScrollReveal>
 
-          {/* Right Column: Editorial Visual Composition (5 cols) */}
           <ScrollReveal variant="image" delay={120} className="lg:col-span-5 relative">
             <div className="relative mx-auto w-full max-w-md lg:max-w-none">
-              
               <div className="relative overflow-hidden rounded-xs border border-[#D9DEE2] bg-white p-2 shadow-sm">
                 <div className="relative aspect-[4/3] sm:aspect-[16/11] w-full overflow-hidden bg-[#0D2C49]">
                   <Image
-                    src="/offer-women-summit.jpg"
-                    alt="Women leaders in diplomatic dialogue at international peace summit"
+                    src={imageUrl}
+                    alt={imageAlt}
                     fill
                     sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 540px"
                     className="object-cover transition-transform duration-700 ease-out hover:scale-105"
@@ -106,15 +107,13 @@ export default function WhoWeAreSection() {
                       className="text-xs text-white/90 font-medium"
                       style={{ fontFamily: "var(--font-sans)" }}
                     >
-                      Bilateral Working Session · Geneva Policy Forum
+                      {imageCaption}
                     </p>
                   </div>
                 </div>
               </div>
-
             </div>
           </ScrollReveal>
-
         </div>
       </Container>
     </section>
