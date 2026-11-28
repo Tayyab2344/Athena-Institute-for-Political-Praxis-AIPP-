@@ -27,6 +27,11 @@ async function main() {
     process.exit(1);
   }
 
+  if (Buffer.byteLength(password, "utf8") > 72) {
+    console.error("[Bootstrap Error]: ADMIN_BOOTSTRAP_PASSWORD must not exceed 72 UTF-8 bytes (bcrypt limit).");
+    process.exit(1);
+  }
+
   // Check if administrator already exists
   const existing = await prisma.adminUser.findUnique({
     where: { email: normalizedEmail },

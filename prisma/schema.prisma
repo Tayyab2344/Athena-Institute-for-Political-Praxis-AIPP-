@@ -71,6 +71,7 @@ model Author {
   photoAsset   MediaAsset?         @relation("AuthorPhotoAsset", fields: [photoAssetId], references: [id], onDelete: Restrict)
   email        String?
   publications PublicationAuthor[]
+  perspectives Perspective[]
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
 }
@@ -101,6 +102,7 @@ model Tag {
   name         String           @unique
   slug         String           @unique
   publications PublicationTag[]
+  perspectives PerspectiveTag[]
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 }
@@ -191,8 +193,12 @@ model AdminUser {
   inquiryNotes         InquiryNote[]
   inquiryActivities    InquiryActivity[]
   inquiryReplies       InquiryReply[]
-  subscriberActivities SubscriberActivity[]
-  uploadedMedia        MediaAsset[]         @relation("AdminUploadedMedia")
+  subscriberActivities    SubscriberActivity[]
+  uploadedMedia           MediaAsset[]         @relation("AdminUploadedMedia")
+  siteContentDraftUpdates SiteContent[]        @relation("SiteContentDraftUpdatedBy")
+  siteContentPublishes    SiteContent[]        @relation("SiteContentPublishedBy")
+  siteContentHistories    SiteContentHistory[] @relation("SiteContentHistoryPublishedBy")
+  createdRedirects        RedirectRule[]       @relation("RedirectRuleCreatedBy")
 
   @@index([email])
   @@index([role])
@@ -502,9 +508,298 @@ model MediaAsset {
   journalIssueCovers JournalIssue[] @relation("JournalIssueCoverAsset")
   journalIssuePdfs   JournalIssue[] @relation("JournalIssuePdfAsset")
   authorPhotos       Author[]       @relation("AuthorPhotoAsset")
+  perspectiveCovers  Perspective[]  @relation("PerspectiveCoverAsset")
+  perspectiveOgImages Perspective[] @relation("PerspectiveOgAsset")
+  programCovers      Program[]      @relation("ProgramCoverAsset")
 
   @@index([status, createdAt])
   @@index([uploadedById])
   @@index([checksumSha256])
   @@index([folder])
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PerspectiveType {
+  COMMENTARY
+  POLICY_BRIEF
+  EXPERT_PERSPECTIVE
+  INSTITUTIONAL_STATEMENT
+  BLOG_POST
+}
+
+enum EventFormat {
+  IN_PERSON
+  VIRTUAL
+  HYBRID
+}
+
+enum EventStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Perspective {
+  id                  String             @id @default(cuid())
+  title               String
+  slug                String             @unique
+  type                PerspectiveType    @default(COMMENTARY)
+  excerpt             String
+  contentJson         Json
+  contentHtml         String?
+  readingTimeMinutes  Int                @default(5)
+  featured            Boolean            @default(false)
+  status              ContentStatus      @default(DRAFT)
+  publishedAt         DateTime?          @db.Timestamptz(3)
+  scheduledAt         DateTime?          @db.Timestamptz(3)
+  publishingClaimedAt DateTime?          @db.Timestamptz(3)
+  publishingWorkerId  String?
+  publishAttempts     Int                @default(0)
+  lastPublishError    String?
+  seoTitle            String?
+  seoDescription      String?
+  canonicalUrl        String?
+  authorId            String?
+  author              Author?            @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  institutionalByline String?
+  coverImageAssetId   String?
+  coverImageAsset     MediaAsset?        @relation("PerspectiveCoverAsset", fields: [coverImageAssetId], references: [id], onDelete: Restrict)
+  ogImageAssetId      String?
+  ogImageAsset        MediaAsset?        @relation("PerspectiveOgAsset", fields: [ogImageAssetId], references: [id], onDelete: Restrict)
+  tags                PerspectiveTag[]
+  createdAt           DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime           @updatedAt @db.Timestamptz(3)
+
+  @@index([status, publishedAt])
+  @@index([type])
+  @@index([authorId])
+  @@index([scheduledAt])
+}
+
+model PerspectiveTag {
+  perspectiveId String
+  perspective   Perspective @relation(fields: [perspectiveId], references: [id], onDelete: Cascade)
+  tagId         String
+  tag           Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([perspectiveId, tagId])
+  @@index([tagId])
+  @@index([perspectiveId])
+}
+
+model Program {
+  id                String         @id @default(cuid())
+  title             String
+  slug              String         @unique
+  subtitle          String?
+  description       String
+  category          String
+  featured          Boolean        @default(false)
+  orderIndex        Int            @default(0)
+  status            ContentStatus  @default(DRAFT)
+  coverImageAssetId String?
+  coverImageAsset   MediaAsset?    @relation("ProgramCoverAsset", fields: [coverImageAssetId], references: [id], onDelete: Restrict)
+  events            ProgramEvent[]
+  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
+
+  @@index([status])
+  @@index([featured])
+}
+
+model ProgramEvent {
+  id                   String            @id @default(cuid())
+  programId            String?
+  program              Program?          @relation(fields: [programId], references: [id], onDelete: Restrict)
+  title                String
+  slug                 String            @unique
+  summary              String
+  descriptionJson      Json?
+  descriptionHtml      String?
+  format               EventFormat       @default(HYBRID)
+  locationName         String?
+  locationAddress      String?
+  virtualMeetingUrl    String?
+  isVirtualUrlPrivate  Boolean           @default(true)
+  internalNotes        String?
+  registrationUrl      String?
+  registrationDeadline DateTime?         @db.Timestamptz(3)
+  startDateTime        DateTime          @db.Timestamptz(3)
+  endDateTime          DateTime          @db.Timestamptz(3)
+  timezone             String            @default("UTC")
+  capacity             Int?
+  isCancelled          Boolean           @default(false)
+  eventStatus          EventStatus       @default(SCHEDULED)
+  status               ContentStatus     @default(DRAFT)
+  publishedAt          DateTime?         @db.Timestamptz(3)
+  createdAt            DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime          @updatedAt @db.Timestamptz(3)
+
+  @@index([programId])
+  @@index([status, startDateTime])
+  @@index([eventStatus])
+}
+
+model SiteContent {
+  id               String               @id @default(cuid())
+  key              String               @unique
+  group            String
+  description      String?
+  publishedVersion Int                  @default(0)
+  publishedJson    Json?
+  publishedAt      DateTime?            @db.Timestamptz(3)
+  publishedById    String?
+  publishedBy      AdminUser?           @relation("SiteContentPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  draftVersion     Int                  @default(1)
+  draftJson        Json
+  draftUpdatedAt   DateTime             @default(now()) @db.Timestamptz(3)
+  draftUpdatedById String?
+  draftUpdatedBy   AdminUser?           @relation("SiteContentDraftUpdatedBy", fields: [draftUpdatedById], references: [id], onDelete: SetNull)
+  lockVersion      Int                  @default(1)
+  history          SiteContentHistory[]
+  createdAt        DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @db.Timestamptz(3)
+
+  @@index([group])
+}
+
+model SiteContentHistory {
+  id                  String      @id @default(cuid())
+  siteContentId       String
+  siteContent         SiteContent @relation(fields: [siteContentId], references: [id], onDelete: Restrict)
+  publishedVersion    Int
+  contentJson         Json
+  changeSummary       String?
+  restoredFromVersion Int?
+  publishedById       String?
+  publishedBy         AdminUser?  @relation("SiteContentHistoryPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  publishedAt         DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@unique([siteContentId, publishedVersion])
+  @@index([siteContentId])
+}
+
+model RedirectRule {
+  id          String     @id @default(cuid())
+  sourcePath  String     @unique
+  destination String
+  statusCode  Int        @default(301)
+  isActive    Boolean    @default(true)
+  hitCount    Int        @default(0)
+  lastHitAt   DateTime?  @db.Timestamptz(3)
+  createdById String?
+  createdBy   AdminUser? @relation("RedirectRuleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
+
+  @@index([isActive])
+}
+
+enum AiEntityType {
+  PERSPECTIVE
+  PROGRAM
+  PROGRAM_EVENT
+  PUBLICATION
+  JOURNAL_ISSUE
+  SITE_CONTENT
+}
+
+enum AiChunkStatus {
+  PENDING
+  INDEXED
+  STALE
+  PURGED
+}
+
+enum AiTaskAction {
+  INDEX
+  PURGE
+}
+
+enum AiTaskStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model AiContentChunk {
+  id                  String        @id @default(cuid())
+  entityType          AiEntityType
+  entityId            String
+  chunkIndex          Int           @default(0)
+  title               String
+  slug                String
+  canonicalUrl        String
+  sectionHeading      String?
+  textContent         String        @db.Text
+  tokenCount          Int           @default(0)
+  checksumSha256      String
+  embedding           Unsupported("vector(768)")?
+  status              AiChunkStatus @default(PENDING)
+  embeddingModel      String        @default("gemini-embedding-001")
+  embeddingVersion    String        @default("v1.0")
+  embeddingDimensions Int           @default(768)
+  chunkingVersion     String        @default("v1.0-semantic-md")
+  sourcePublishedAt   DateTime?     @db.Timestamptz(3)
+  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @db.Timestamptz(3)
+
+  @@unique([entityType, entityId, chunkIndex])
+  @@index([entityType, entityId])
+  @@index([status])
+  @@index([slug])
+  @@index([checksumSha256])
+}
+
+model AiIndexingTask {
+  id             String       @id @default(cuid())
+  idempotencyKey String       @unique
+  entityType     AiEntityType
+  entityId       String
+  action         AiTaskAction @default(INDEX)
+  status         AiTaskStatus @default(PENDING)
+  attemptCount   Int          @default(0)
+  maxAttempts    Int          @default(5)
+  scheduledAt    DateTime     @default(now()) @db.Timestamptz(3)
+  nextRetryAt    DateTime?    @db.Timestamptz(3)
+  lockedAt       DateTime?    @db.Timestamptz(3)
+  lockedBy       String?
+  claimToken     String?
+  completedAt    DateTime?    @db.Timestamptz(3)
+  failedAt       DateTime?    @db.Timestamptz(3)
+  lastError      String?      @db.Text
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+
+  @@index([status, scheduledAt, nextRetryAt])
+  @@index([status, lockedAt])
+  @@index([entityType, entityId])
+}
+
+model AiInteractionLog {
+  id               String   @id @default(cuid())
+  requestId        String   @unique
+  interface        String
+  adminUserId      String?
+  clientIpHash     String?
+  action           String?
+  promptTokens     Int      @default(0)
+  responseTokens   Int      @default(0)
+  latencyMs        Int      @default(0)
+  provider         String   @default("gemini")
+  model            String
+  estimatedCostUsd Decimal  @default(0.000000) @db.Decimal(10, 6)
+  status           String   @default("SUCCESS")
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([interface, createdAt])
+  @@index([adminUserId])
+  @@index([createdAt])
 }
