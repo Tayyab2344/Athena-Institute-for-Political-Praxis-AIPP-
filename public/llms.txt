@@ -1,0 +1,32 @@
+# Athena Institute for Political Praxis (AIPP)
+
+> Athena Institute for Political Praxis (AIPP) is an independent, non-partisan institutional policy institute dedicated to elevating women in diplomatic affairs, international statecraft, multilateral negotiations, and empirical policy analysis.
+
+## Institutional Identity
+- Official Name: Athena Institute for Political Praxis
+- Acronym / Short Name: AIPP
+- Founder: Tayyaba Atiq
+- Canonical Base URL: https://aipp.org.pk
+- Primary Communications: contact@aipp.org.pk
+
+## Core Strategic Pillars
+- Research & Policy Innovation: Independent empirical research, geopolitical risk assessments, and institutional audits.
+- Strategic Action & Simulation: Diplomatic crisis simulation labs, bilateral negotiation war-rooms, and executive leadership workshops.
+- Public Advocacy & Communications: Elevating women diplomats and policy scholars in global governance, multilateral summits, and international media.
+
+## Key Public Sections
+- Home: https://aipp.org.pk/
+- About AIPP: https://aipp.org.pk/about
+- What We Offer: https://aipp.org.pk/what-we-offer
+- Empirical Policy Research: https://aipp.org.pk/research
+- Academic Journals & Volumes: https://aipp.org.pk/journals
+- Perspectives & Commentary: https://aipp.org.pk/perspectives
+- Programs & Fellowships: https://aipp.org.pk/programs
+- Events & Summits: https://aipp.org.pk/events
+- Engagement & Pathways: https://aipp.org.pk/get-involved
+- Secretariat & Inquiries: https://aipp.org.pk/contact
+
+## Contact & Inquiries
+- Official Inquiries: contact@aipp.org.pk
+- Secretariat: Athena Institute for Political Praxis, Islamabad, Pakistan
+

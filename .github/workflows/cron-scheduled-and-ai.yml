@@ -1,0 +1,73 @@
+name: AIPP Cron - Scheduled Publish & AI Indexing
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: aipp-cron-publish-and-ai
+  cancel-in-progress: false
+
+jobs:
+  publish-scheduled:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Invoke /api/cron/publish-scheduled
+        env:
+          AIPP_APP_URL: ${{ secrets.AIPP_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${AIPP_APP_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "AIPP_APP_URL or CRON_SECRET GitHub secret is not configured; skipping scheduled publish cron run."
+            exit 0
+          fi
+
+          BASE_URL="${AIPP_APP_URL%/}"
+          HTTP_STATUS=$(curl -sS -o /tmp/cron-publish.json -w "%{http_code}" \
+            -X POST "${BASE_URL}/api/cron/publish-scheduled" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            --max-time 60)
+
+          echo "HTTP status: ${HTTP_STATUS}"
+          cat /tmp/cron-publish.json
+          echo ""
+
+          if [ "${HTTP_STATUS}" -lt 200 ] || [ "${HTTP_STATUS}" -ge 300 ]; then
+            exit 1
+          fi
+
+  ai-indexing:
+    if: ${{ vars.AIPP_AI_INDEXING_ENABLED == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Invoke /api/cron/ai-indexing
+        env:
+          AIPP_APP_URL: ${{ secrets.AIPP_APP_URL }}
+          AI_INDEXING_CRON_SECRET: ${{ secrets.AI_INDEXING_CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${AIPP_APP_URL:-}" ] || [ -z "${AI_INDEXING_CRON_SECRET:-}" ]; then
+            echo "AIPP_APP_URL or AI_INDEXING_CRON_SECRET GitHub secret is not configured; skipping AI indexing cron run."
+            exit 0
+          fi
+
+          BASE_URL="${AIPP_APP_URL%/}"
+          HTTP_STATUS=$(curl -sS -o /tmp/cron-ai-indexing.json -w "%{http_code}" \
+            -X POST "${BASE_URL}/api/cron/ai-indexing" \
+            -H "Authorization: Bearer ${AI_INDEXING_CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            --max-time 60)
+
+          echo "HTTP status: ${HTTP_STATUS}"
+          cat /tmp/cron-ai-indexing.json
+          echo ""
+
+          if [ "${HTTP_STATUS}" -lt 200 ] || [ "${HTTP_STATUS}" -ge 300 ]; then
+            exit 1
+          fi
+

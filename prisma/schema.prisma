@@ -39,19 +39,24 @@ model Publication {
   pdfMimeType     String?
   doi             String?
   downloadCount   Int               @default(0)
-  
-  categoryId      String?
-  category        Category?         @relation(fields: [categoryId], references: [id], onDelete: SetNull)
-  
-  journalIssueId  String?
-  journalIssue    JournalIssue?     @relation(fields: [journalIssueId], references: [id], onDelete: SetNull)
 
-  authors         PublicationAuthor[]
-  tags            PublicationTag[]
+  coverImageAssetId String?
+  coverImageAsset   MediaAsset? @relation("PublicationCoverAsset", fields: [coverImageAssetId], references: [id], onDelete: Restrict)
+  pdfAssetId        String?
+  pdfAsset          MediaAsset? @relation("PublicationPdfAsset", fields: [pdfAssetId], references: [id], onDelete: Restrict)
 
-  createdAt       DateTime          @default(now())
-  updatedAt       DateTime          @updatedAt
-  publishedAt     DateTime?
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  journalIssueId String?
+  journalIssue   JournalIssue? @relation(fields: [journalIssueId], references: [id], onDelete: SetNull)
+
+  authors PublicationAuthor[]
+  tags    PublicationTag[]
+
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  publishedAt DateTime?
 }
 
 model Author {
@@ -62,8 +67,11 @@ model Author {
   affiliation  String?
   position     String?
   photoUrl     String?
+  photoAssetId String?
+  photoAsset   MediaAsset?         @relation("AuthorPhotoAsset", fields: [photoAssetId], references: [id], onDelete: Restrict)
   email        String?
   publications PublicationAuthor[]
+  perspectives Perspective[]
   createdAt    DateTime            @default(now())
   updatedAt    DateTime            @updatedAt
 }
@@ -71,10 +79,10 @@ model Author {
 model PublicationAuthor {
   publicationId String
   authorId      String
-  order         Int         @default(0)
+  order         Int    @default(0)
 
-  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
-  author        Author      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  publication Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  author      Author      @relation(fields: [authorId], references: [id], onDelete: Cascade)
 
   @@id([publicationId, authorId])
 }
@@ -94,6 +102,7 @@ model Tag {
   name         String           @unique
   slug         String           @unique
   publications PublicationTag[]
+  perspectives PerspectiveTag[]
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
 }
@@ -102,37 +111,734 @@ model PublicationTag {
   publicationId String
   tagId         String
 
-  publication   Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
-  tag           Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+  publication Publication @relation(fields: [publicationId], references: [id], onDelete: Cascade)
+  tag         Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
 
   @@id([publicationId, tagId])
 }
 
+enum JournalStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
 model Journal {
-  id            String         @id @default(cuid())
-  title         String
-  slug          String         @unique
-  description   String?        @db.Text
-  coverImageUrl String?
-  issues        JournalIssue[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id                String         @id @default(cuid())
+  title             String
+  slug              String         @unique
+  description       String?        @db.Text
+  status            JournalStatus  @default(DRAFT)
+  coverImageUrl     String?
+  coverImageAssetId String?
+  coverImageAsset   MediaAsset?    @relation("JournalCoverAsset", fields: [coverImageAssetId], references: [id], onDelete: Restrict)
+  issues            JournalIssue[]
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+
+  @@index([status])
 }
 
 model JournalIssue {
-  id            String        @id @default(cuid())
-  journalId     String
-  journal       Journal       @relation(fields: [journalId], references: [id], onDelete: Cascade)
-  volume        Int
-  issue         Int
-  title         String
-  description   String?       @db.Text
-  coverImageUrl String?
-  pdfUrl        String?
-  publishedAt   DateTime?
-  publications  Publication[]
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  id                String        @id @default(cuid())
+  journalId         String
+  journal           Journal       @relation(fields: [journalId], references: [id], onDelete: Cascade)
+  volume            Int
+  issue             Int
+  title             String
+  description       String?       @db.Text
+  status            JournalStatus @default(DRAFT)
+  coverImageUrl     String?
+  coverImageAssetId String?
+  coverImageAsset   MediaAsset?   @relation("JournalIssueCoverAsset", fields: [coverImageAssetId], references: [id], onDelete: Restrict)
+  pdfUrl            String?
+  pdfAssetId        String?
+  pdfAsset          MediaAsset?   @relation("JournalIssuePdfAsset", fields: [pdfAssetId], references: [id], onDelete: Restrict)
+  publishedAt       DateTime?
+  publications      Publication[]
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   @@unique([journalId, volume, issue])
+  @@index([journalId, status])
+  @@index([publishedAt])
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  EDITOR
+  INQUIRY_MANAGER
+}
+
+enum AdminStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+model AdminUser {
+  id                  String      @id @default(cuid())
+  name                String
+  email               String      @unique
+  passwordHash        String
+  role                AdminRole   @default(EDITOR)
+  status              AdminStatus @default(ACTIVE)
+  failedLoginAttempts Int         @default(0)
+  lockedUntil         DateTime?
+  lastLoginAt         DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  sessions             AdminSession[]
+  securityTokens       AdminSecurityToken[]
+  securityAuditLogs    AdminAuditLog[]
+  assignedInquiries    ContactInquiry[]     @relation("AssignedInquiries")
+  inquiryNotes         InquiryNote[]
+  inquiryActivities    InquiryActivity[]
+  inquiryReplies       InquiryReply[]
+  subscriberActivities    SubscriberActivity[]
+  uploadedMedia           MediaAsset[]         @relation("AdminUploadedMedia")
+  siteContentDraftUpdates SiteContent[]        @relation("SiteContentDraftUpdatedBy")
+  siteContentPublishes    SiteContent[]        @relation("SiteContentPublishedBy")
+  siteContentHistories    SiteContentHistory[] @relation("SiteContentHistoryPublishedBy")
+  createdRedirects        RedirectRule[]       @relation("RedirectRuleCreatedBy")
+
+  @@index([email])
+  @@index([role])
+  @@index([status])
+}
+
+model AdminSession {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique
+  adminUserId String
+  adminUser   AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  lastSeenAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([tokenHash])
+  @@index([adminUserId])
+  @@index([expiresAt])
+}
+
+enum AdminSecurityTokenType {
+  PASSWORD_RESET
+  EMAIL_CHANGE
+}
+
+model AdminSecurityToken {
+  id                String                 @id @default(cuid())
+  adminUserId       String
+  adminUser         AdminUser              @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  type              AdminSecurityTokenType
+  tokenHash         String                 @unique
+  pendingEmail      String?
+  expiresAt         DateTime               @db.Timestamptz(3)
+  usedAt            DateTime?              @db.Timestamptz(3)
+  revokedAt         DateTime?              @db.Timestamptz(3)
+  requestedByIpHash String?
+  createdAt         DateTime               @default(now()) @db.Timestamptz(3)
+
+  @@index([adminUserId, type])
+  @@index([expiresAt])
+  @@index([pendingEmail])
+}
+
+model AdminAuditLog {
+  id          String     @id @default(cuid())
+  adminUserId String?
+  adminUser   AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  action      String
+  ipHash      String?
+  userAgent   String?
+  metadata    Json?
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@index([adminUserId, createdAt])
+  @@index([action, createdAt])
+}
+
+model RateLimitRecord {
+  id        String   @id @default(cuid())
+  keyHash   String   @unique
+  points    Int      @default(1)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([keyHash])
+  @@index([expiresAt])
+}
+
+enum InquiryStatus {
+  NEW
+  IN_PROGRESS
+  AWAITING_RESPONSE
+  RESOLVED
+  SPAM
+  ARCHIVED
+}
+
+enum InquiryPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+model ContactInquiry {
+  id              String          @id @default(cuid())
+  referenceNumber String          @unique
+  inquiryType     String
+  fullName        String
+  email           String
+  phone           String?
+  organization    String?
+  subject         String?
+  message         String          @db.Text
+  sourceForm      String          @default("CONTACT_PAGE")
+  status          InquiryStatus   @default(NEW)
+  priority        InquiryPriority @default(MEDIUM)
+
+  assignedToId String?
+  assignedTo   AdminUser? @relation("AssignedInquiries", fields: [assignedToId], references: [id], onDelete: SetNull)
+
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  resolvedAt DateTime?
+
+  notes      InquiryNote[]
+  activities InquiryActivity[]
+  replies    InquiryReply[]
+
+  @@index([email])
+  @@index([status])
+  @@index([inquiryType])
+  @@index([createdAt])
+  @@index([assignedToId])
+  @@index([referenceNumber])
+  @@index([priority])
+}
+
+model InquiryNote {
+  id          String         @id @default(cuid())
+  inquiryId   String
+  inquiry     ContactInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  adminUserId String
+  adminUser   AdminUser      @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  content     String         @db.Text
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+
+  @@index([inquiryId])
+  @@index([adminUserId])
+  @@index([createdAt])
+}
+
+model InquiryActivity {
+  id          String         @id @default(cuid())
+  inquiryId   String
+  inquiry     ContactInquiry @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  adminUserId String?
+  adminUser   AdminUser?     @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  action      String
+  details     String?        @db.Text
+  createdAt   DateTime       @default(now())
+
+  @@index([inquiryId])
+  @@index([adminUserId])
+  @@index([createdAt])
+}
+
+enum EmailStatus {
+  PENDING
+  PROCESSING
+  ACCEPTED_BY_SMTP
+  FAILED
+  CANCELLED
+}
+
+model EmailOutbox {
+  id             String      @id @default(cuid())
+  idempotencyKey String      @unique
+  recipientEmail String
+  recipientName  String?
+  subject        String
+  textBody       String      @db.Text
+  htmlBody       String?     @db.Text
+  category       String      @default("GENERAL")
+  status         EmailStatus @default(PENDING)
+  attemptCount   Int         @default(0)
+  maxAttempts    Int         @default(5)
+  scheduledAt    DateTime    @default(now())
+  nextRetryAt    DateTime?
+  lockedAt       DateTime?
+  lockedBy       String?
+  claimToken     String?
+  acceptedAt     DateTime?
+  failedAt       DateTime?
+  lastError      String?     @db.Text
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  inquiryReply InquiryReply?
+
+  @@index([status, scheduledAt, nextRetryAt])
+  @@index([status, lockedAt])
+  @@index([recipientEmail])
+  @@index([category])
+  @@index([createdAt])
+}
+
+model InquiryReply {
+  id             String         @id @default(cuid())
+  inquiryId      String
+  inquiry        ContactInquiry @relation(fields: [inquiryId], references: [id], onDelete: Restrict)
+  adminUserId    String?
+  adminUser      AdminUser?     @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  authorName     String?
+  authorEmail    String?
+  recipientEmail String
+  subject        String
+  content        String         @db.Text
+  outboxId       String?        @unique
+  outbox         EmailOutbox?   @relation(fields: [outboxId], references: [id], onDelete: SetNull)
+  idempotencyKey String         @unique
+  status         EmailStatus    @default(PENDING)
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+
+  @@index([inquiryId])
+  @@index([adminUserId])
+  @@index([createdAt])
+  @@index([status])
+}
+
+enum SubscriberStatus {
+  PENDING_VERIFICATION
+  ACTIVE
+  UNSUBSCRIBED
+  SUPPRESSED
+}
+
+enum SubscriptionTokenType {
+  VERIFICATION
+  UNSUBSCRIBE
+}
+
+model NewsletterSubscriber {
+  id                String           @id @default(cuid())
+  email             String
+  normalizedEmail   String           @unique
+  status            SubscriberStatus @default(PENDING_VERIFICATION)
+  source            String           @default("FOOTER")
+  subscribedAt      DateTime         @default(now())
+  verifiedAt        DateTime?
+  unsubscribedAt    DateTime?
+  suppressedAt      DateTime?
+  suppressionReason String?
+  deletedAt         DateTime?
+  anonymizedAt      DateTime?
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  tokens     NewsletterSubscriptionToken[]
+  consents   NewsletterConsent[]
+  activities SubscriberActivity[]
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([status, createdAt])
+  @@index([normalizedEmail])
+}
+
+model NewsletterSubscriptionToken {
+  id           String                @id @default(cuid())
+  subscriberId String
+  subscriber   NewsletterSubscriber  @relation(fields: [subscriberId], references: [id], onDelete: Cascade)
+  tokenHash    String                @unique
+  type         SubscriptionTokenType
+  expiresAt    DateTime
+  usedAt       DateTime?
+  ipHash       String?
+  userAgent    String?
+  createdAt    DateTime              @default(now())
+
+  @@index([tokenHash])
+  @@index([subscriberId, type])
+  @@index([expiresAt])
+}
+
+model NewsletterConsent {
+  id            String               @id @default(cuid())
+  subscriberId  String
+  subscriber    NewsletterSubscriber @relation(fields: [subscriberId], references: [id], onDelete: Restrict)
+  consentType   String               @default("NEWSLETTER_SUBSCRIPTION")
+  consentText   String               @db.Text
+  policyVersion String               @default("v1.0")
+  ipHash        String?
+  userAgent     String?
+  sourceUrl     String?
+  createdAt     DateTime             @default(now())
+
+  @@index([subscriberId])
+  @@index([createdAt])
+}
+
+model SubscriberActivity {
+  id           String               @id @default(cuid())
+  subscriberId String
+  subscriber   NewsletterSubscriber @relation(fields: [subscriberId], references: [id], onDelete: Restrict)
+  adminUserId  String?
+  adminUser    AdminUser?           @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  action       String
+  details      String?              @db.Text
+  createdAt    DateTime             @default(now())
+
+  @@index([subscriberId])
+  @@index([adminUserId])
+  @@index([action])
+  @@index([createdAt])
+}
+
+enum MediaAssetType {
+  IMAGE
+  DOCUMENT
+}
+
+enum MediaProvider {
+  CLOUDINARY
+}
+
+enum MediaAssetStatus {
+  UPLOADED
+  ATTACHED
+  ARCHIVED
+  DELETED
+}
+
+model MediaAsset {
+  id               String           @id @default(cuid())
+  publicId         String           @unique
+  mediaType        MediaAssetType
+  provider         MediaProvider    @default(CLOUDINARY)
+  secureUrl        String
+  originalFilename String
+  format           String
+  mimeType         String
+  bytes            Int
+  width            Int?
+  height           Int?
+  pages            Int?
+  checksumSha256   String?
+  folder           String
+  status           MediaAssetStatus @default(UPLOADED)
+
+  uploadedById String?
+  uploadedBy   AdminUser? @relation("AdminUploadedMedia", fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  publicationCovers  Publication[]  @relation("PublicationCoverAsset")
+  publicationPdfs    Publication[]  @relation("PublicationPdfAsset")
+  journalCovers      Journal[]      @relation("JournalCoverAsset")
+  journalIssueCovers JournalIssue[] @relation("JournalIssueCoverAsset")
+  journalIssuePdfs   JournalIssue[] @relation("JournalIssuePdfAsset")
+  authorPhotos       Author[]       @relation("AuthorPhotoAsset")
+  perspectiveCovers  Perspective[]  @relation("PerspectiveCoverAsset")
+  perspectiveOgImages Perspective[] @relation("PerspectiveOgAsset")
+  programCovers      Program[]      @relation("ProgramCoverAsset")
+
+  @@index([status, createdAt])
+  @@index([uploadedById])
+  @@index([checksumSha256])
+  @@index([folder])
+}
+
+enum ContentStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum PerspectiveType {
+  COMMENTARY
+  POLICY_BRIEF
+  EXPERT_PERSPECTIVE
+  INSTITUTIONAL_STATEMENT
+  BLOG_POST
+}
+
+enum EventFormat {
+  IN_PERSON
+  VIRTUAL
+  HYBRID
+}
+
+enum EventStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+model Perspective {
+  id                  String             @id @default(cuid())
+  title               String
+  slug                String             @unique
+  type                PerspectiveType    @default(COMMENTARY)
+  excerpt             String
+  contentJson         Json
+  contentHtml         String?
+  readingTimeMinutes  Int                @default(5)
+  featured            Boolean            @default(false)
+  status              ContentStatus      @default(DRAFT)
+  publishedAt         DateTime?          @db.Timestamptz(3)
+  scheduledAt         DateTime?          @db.Timestamptz(3)
+  publishingClaimedAt DateTime?          @db.Timestamptz(3)
+  publishingWorkerId  String?
+  publishAttempts     Int                @default(0)
+  lastPublishError    String?
+  seoTitle            String?
+  seoDescription      String?
+  canonicalUrl        String?
+  authorId            String?
+  author              Author?            @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  institutionalByline String?
+  coverImageAssetId   String?
+  coverImageAsset     MediaAsset?        @relation("PerspectiveCoverAsset", fields: [coverImageAssetId], references: [id], onDelete: Restrict)
+  ogImageAssetId      String?
+  ogImageAsset        MediaAsset?        @relation("PerspectiveOgAsset", fields: [ogImageAssetId], references: [id], onDelete: Restrict)
+  tags                PerspectiveTag[]
+  createdAt           DateTime           @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime           @updatedAt @db.Timestamptz(3)
+
+  @@index([status, publishedAt])
+  @@index([type])
+  @@index([authorId])
+  @@index([scheduledAt])
+}
+
+model PerspectiveTag {
+  perspectiveId String
+  perspective   Perspective @relation(fields: [perspectiveId], references: [id], onDelete: Cascade)
+  tagId         String
+  tag           Tag         @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([perspectiveId, tagId])
+  @@index([tagId])
+  @@index([perspectiveId])
+}
+
+model Program {
+  id                String         @id @default(cuid())
+  title             String
+  slug              String         @unique
+  subtitle          String?
+  description       String
+  category          String
+  featured          Boolean        @default(false)
+  orderIndex        Int            @default(0)
+  status            ContentStatus  @default(DRAFT)
+  coverImageAssetId String?
+  coverImageAsset   MediaAsset?    @relation("ProgramCoverAsset", fields: [coverImageAssetId], references: [id], onDelete: Restrict)
+  events            ProgramEvent[]
+  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
+
+  @@index([status])
+  @@index([featured])
+}
+
+model ProgramEvent {
+  id                   String            @id @default(cuid())
+  programId            String?
+  program              Program?          @relation(fields: [programId], references: [id], onDelete: Restrict)
+  title                String
+  slug                 String            @unique
+  summary              String
+  descriptionJson      Json?
+  descriptionHtml      String?
+  format               EventFormat       @default(HYBRID)
+  locationName         String?
+  locationAddress      String?
+  virtualMeetingUrl    String?
+  isVirtualUrlPrivate  Boolean           @default(true)
+  internalNotes        String?
+  registrationUrl      String?
+  registrationDeadline DateTime?         @db.Timestamptz(3)
+  startDateTime        DateTime          @db.Timestamptz(3)
+  endDateTime          DateTime          @db.Timestamptz(3)
+  timezone             String            @default("UTC")
+  capacity             Int?
+  isCancelled          Boolean           @default(false)
+  eventStatus          EventStatus       @default(SCHEDULED)
+  status               ContentStatus     @default(DRAFT)
+  publishedAt          DateTime?         @db.Timestamptz(3)
+  createdAt            DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime          @updatedAt @db.Timestamptz(3)
+
+  @@index([programId])
+  @@index([status, startDateTime])
+  @@index([eventStatus])
+}
+
+model SiteContent {
+  id               String               @id @default(cuid())
+  key              String               @unique
+  group            String
+  description      String?
+  publishedVersion Int                  @default(0)
+  publishedJson    Json?
+  publishedAt      DateTime?            @db.Timestamptz(3)
+  publishedById    String?
+  publishedBy      AdminUser?           @relation("SiteContentPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  draftVersion     Int                  @default(1)
+  draftJson        Json
+  draftUpdatedAt   DateTime             @default(now()) @db.Timestamptz(3)
+  draftUpdatedById String?
+  draftUpdatedBy   AdminUser?           @relation("SiteContentDraftUpdatedBy", fields: [draftUpdatedById], references: [id], onDelete: SetNull)
+  lockVersion      Int                  @default(1)
+  history          SiteContentHistory[]
+  createdAt        DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt        DateTime             @updatedAt @db.Timestamptz(3)
+
+  @@index([group])
+}
+
+model SiteContentHistory {
+  id                  String      @id @default(cuid())
+  siteContentId       String
+  siteContent         SiteContent @relation(fields: [siteContentId], references: [id], onDelete: Restrict)
+  publishedVersion    Int
+  contentJson         Json
+  changeSummary       String?
+  restoredFromVersion Int?
+  publishedById       String?
+  publishedBy         AdminUser?  @relation("SiteContentHistoryPublishedBy", fields: [publishedById], references: [id], onDelete: SetNull)
+  publishedAt         DateTime    @default(now()) @db.Timestamptz(3)
+
+  @@unique([siteContentId, publishedVersion])
+  @@index([siteContentId])
+}
+
+model RedirectRule {
+  id          String     @id @default(cuid())
+  sourcePath  String     @unique
+  destination String
+  statusCode  Int        @default(301)
+  isActive    Boolean    @default(true)
+  hitCount    Int        @default(0)
+  lastHitAt   DateTime?  @db.Timestamptz(3)
+  createdById String?
+  createdBy   AdminUser? @relation("RedirectRuleCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime   @updatedAt @db.Timestamptz(3)
+
+  @@index([isActive])
+}
+
+enum AiEntityType {
+  PERSPECTIVE
+  PROGRAM
+  PROGRAM_EVENT
+  PUBLICATION
+  JOURNAL_ISSUE
+  SITE_CONTENT
+}
+
+enum AiChunkStatus {
+  PENDING
+  INDEXED
+  STALE
+  PURGED
+}
+
+enum AiTaskAction {
+  INDEX
+  PURGE
+}
+
+enum AiTaskStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+model AiContentChunk {
+  id                  String        @id @default(cuid())
+  entityType          AiEntityType
+  entityId            String
+  chunkIndex          Int           @default(0)
+  title               String
+  slug                String
+  canonicalUrl        String
+  sectionHeading      String?
+  textContent         String        @db.Text
+  tokenCount          Int           @default(0)
+  checksumSha256      String
+  embedding           Unsupported("vector(768)")?
+  status              AiChunkStatus @default(PENDING)
+  embeddingModel      String        @default("gemini-embedding-001")
+  embeddingVersion    String        @default("v1.0")
+  embeddingDimensions Int           @default(768)
+  chunkingVersion     String        @default("v1.0-semantic-md")
+  sourcePublishedAt   DateTime?     @db.Timestamptz(3)
+  createdAt           DateTime      @default(now()) @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @db.Timestamptz(3)
+
+  @@unique([entityType, entityId, chunkIndex])
+  @@index([entityType, entityId])
+  @@index([status])
+  @@index([slug])
+  @@index([checksumSha256])
+}
+
+model AiIndexingTask {
+  id             String       @id @default(cuid())
+  idempotencyKey String       @unique
+  entityType     AiEntityType
+  entityId       String
+  action         AiTaskAction @default(INDEX)
+  status         AiTaskStatus @default(PENDING)
+  attemptCount   Int          @default(0)
+  maxAttempts    Int          @default(5)
+  scheduledAt    DateTime     @default(now()) @db.Timestamptz(3)
+  nextRetryAt    DateTime?    @db.Timestamptz(3)
+  lockedAt       DateTime?    @db.Timestamptz(3)
+  lockedBy       String?
+  claimToken     String?
+  completedAt    DateTime?    @db.Timestamptz(3)
+  failedAt       DateTime?    @db.Timestamptz(3)
+  lastError      String?      @db.Text
+  createdAt      DateTime     @default(now()) @db.Timestamptz(3)
+  updatedAt      DateTime     @updatedAt @db.Timestamptz(3)
+
+  @@index([status, scheduledAt, nextRetryAt])
+  @@index([status, lockedAt])
+  @@index([entityType, entityId])
+}
+
+model AiInteractionLog {
+  id               String   @id @default(cuid())
+  requestId        String   @unique
+  interface        String
+  adminUserId      String?
+  clientIpHash     String?
+  action           String?
+  promptTokens     Int      @default(0)
+  responseTokens   Int      @default(0)
+  latencyMs        Int      @default(0)
+  provider         String   @default("gemini")
+  model            String
+  estimatedCostUsd Decimal  @default(0.000000) @db.Decimal(10, 6)
+  status           String   @default("SUCCESS")
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  @@index([interface, createdAt])
+  @@index([adminUserId])
+  @@index([createdAt])
 }

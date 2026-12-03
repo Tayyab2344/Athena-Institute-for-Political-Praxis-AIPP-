@@ -1,79 +1,195 @@
-"use client";
-
-import { useEffect, useState, use } from "react";
+import { Metadata } from "next";
 import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
-import ContactModal from "@/components/ui/ContactModal";
-import { Publication } from "@/types";
-import { ArrowLeft, Download, BookOpen, Share2, FileText, Calendar, CheckCircle2 } from "lucide-react";
+import { ArrowLeft, Download } from "lucide-react";
+import { prisma } from "@/lib/prisma";
+import { PublicationStatus } from "@prisma/client";
+import { PUBLICATIONS_DATA } from "@/data/mockData";
+import { constructMetadata } from "@/lib/seo/metadata";
+import { buildArticleSchema, buildBreadcrumbSchema } from "@/lib/seo/jsonLd";
+import JsonLd from "@/components/seo/JsonLd";
+import PublicationCitationButton from "@/components/research/PublicationCitationButton";
 
-export default function ResearchDetailPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = use(params);
-  const [publication, setPublication] = useState<Publication | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [isContactOpen, setIsContactOpen] = useState(false);
-  const [copiedCitation, setCopiedCitation] = useState(false);
+interface PublicationDetailProps {
+  params: Promise<{ slug: string }>;
+}
 
-  useEffect(() => {
-    async function loadPublication() {
-      try {
-        const res = await fetch(`/api/publications/${slug}`);
-        const data = await res.json();
-        if (data && !data.error) {
-          setPublication(data);
+interface FormattedPublication {
+  id: string;
+  slug: string;
+  title: string;
+  abstract: string;
+  description: string | null;
+  type: string | null;
+  status?: string;
+  publicationDate?: Date | string | null;
+  year?: number | null;
+  doi?: string | null;
+  pdfUrl?: string | null;
+  coverImageUrl?: string | null;
+  category?: { name: string } | string | null;
+  authors: Array<{ name: string }>;
+}
+
+async function getPublication(slug: string): Promise<FormattedPublication | null> {
+  try {
+    const publication = await prisma.publication.findFirst({
+      where: {
+        OR: [{ slug }, { id: slug }]
+      },
+      include: {
+        category: true,
+        journalIssue: {
+          include: {
+            journal: true
+          }
+        },
+        authors: {
+          orderBy: { order: "asc" },
+          include: {
+            author: true
+          }
+        },
+        tags: {
+          include: {
+            tag: true
+          }
         }
-      } catch (e) {
-        console.error("Failed to load publication");
-      } finally {
-        setLoading(false);
       }
+    });
+
+    if (publication && publication.status === PublicationStatus.PUBLISHED) {
+      return {
+        id: publication.id,
+        slug: publication.slug,
+        title: publication.title,
+        abstract: publication.abstract || "",
+        description: publication.description || null,
+        type: publication.type || null,
+        status: publication.status,
+        publicationDate: publication.publicationDate,
+        year: publication.year,
+        doi: publication.doi,
+        pdfUrl: publication.pdfUrl,
+        coverImageUrl: publication.coverImageUrl,
+        category: publication.category ? { name: publication.category.name } : null,
+        authors: publication.authors.map((a) => ({ name: a.author.name }))
+      };
     }
-    loadPublication();
-  }, [slug]);
+  } catch {}
 
-  const copyCitation = () => {
-    if (!publication) return;
-    const authorNames = publication.authors?.map((a: any) => a.name).join(", ") || publication.author || "";
-    const text = `${authorNames} (${publication.year || 2026}). "${publication.title}". Athena Institute for Political Praxis (AIPP). DOI: ${publication.doi || "10.1080/aipp.2026"}.`;
-    navigator.clipboard.writeText(text);
-    setCopiedCitation(true);
-    setTimeout(() => setCopiedCitation(false), 3000);
-  };
+  const fallback = PUBLICATIONS_DATA.find((p) => p.slug === slug || p.id === slug);
+  if (fallback) {
+    const fallbackAuthors = (fallback.authors && fallback.authors.length > 0)
+      ? fallback.authors.map((a) => ({ name: a.name }))
+      : (fallback.author ? [{ name: fallback.author }] : [{ name: "Athena Institute for Political Praxis" }]);
 
-  if (loading) {
-    return (
-      <main className="min-h-screen bg-background text-foreground flex flex-col font-sans">
-        <Navbar onOpenContact={() => setIsContactOpen(true)} />
-        <div className="flex-grow flex items-center justify-center py-40 text-xs font-sans text-[#5C6470]">
-          Loading publication details from AIPP repository...
-        </div>
-        <Footer onOpenContact={() => setIsContactOpen(true)} />
-      </main>
-    );
+    return {
+      id: fallback.id,
+      slug: fallback.slug || fallback.id,
+      title: fallback.title,
+      abstract: fallback.abstract || fallback.excerpt || "",
+      description: fallback.description || fallback.excerpt || null,
+      type: fallback.type || null,
+      status: fallback.status || "PUBLISHED",
+      publicationDate: fallback.publicationDate || fallback.date || null,
+      year: fallback.year || 2026,
+      doi: fallback.doi || null,
+      pdfUrl: fallback.pdfUrl || null,
+      coverImageUrl: fallback.coverImageUrl || fallback.coverImage || null,
+      category: typeof fallback.category === "object" && fallback.category !== null ? { name: fallback.category.name } : (typeof fallback.category === "string" ? { name: fallback.category } : null),
+      authors: fallbackAuthors
+    };
   }
+
+  return null;
+}
+
+export async function generateMetadata({ params }: PublicationDetailProps): Promise<Metadata> {
+  const { slug } = await params;
+  const publication = await getPublication(slug);
+
+  if (!publication) {
+    return constructMetadata({
+      title: "Publication Not Found | Research Archive",
+      description: "The requested research publication could not be found in the AIPP research library.",
+      path: `/research/${slug}`,
+      noIndex: true
+    });
+  }
+
+  const canonicalPath = `/research/${publication.slug || slug}`;
+  const authorNames = publication.authors.length > 0
+    ? publication.authors.map((a) => a.name)
+    : ["Athena Institute for Political Praxis"];
+  const abstractText = publication.abstract || publication.description || "";
+
+  return constructMetadata({
+    title: `${publication.title} | Empirical Policy Research`,
+    description: abstractText.slice(0, 160),
+    path: canonicalPath,
+    type: "article",
+    publishedTime: publication.publicationDate
+      ? new Date(publication.publicationDate).toISOString()
+      : undefined,
+    authors: authorNames,
+    ogImage: publication.coverImageUrl || "/ideas-strategy.jpg"
+  });
+}
+
+export default async function ResearchDetailPage({ params }: PublicationDetailProps) {
+  const { slug } = await params;
+  const publication = await getPublication(slug);
 
   if (!publication) {
     return (
       <main className="min-h-screen bg-background text-foreground flex flex-col font-sans">
-        <Navbar onOpenContact={() => setIsContactOpen(true)} />
-        <div className="flex-grow flex flex-col items-center justify-center py-40 space-y-4">
+        <Navbar />
+        <div className="flex-grow flex flex-col items-center justify-center py-40 space-y-4 px-4 text-center">
           <h1 className="font-serif text-3xl text-[#0D1B2A]">Publication Not Found</h1>
           <p className="text-xs font-sans text-[#5C6470]">The requested research paper may have been archived or moved.</p>
           <Link href="/research" className="px-6 py-3 rounded-full bg-[#0A192F] text-white text-xs font-sans font-semibold hover:bg-[#172E54] transition-colors">
             Return to Research Library
           </Link>
         </div>
-        <Footer onOpenContact={() => setIsContactOpen(true)} />
+        <Footer />
       </main>
     );
   }
 
-  const categoryName = typeof publication.category === "object" ? publication.category?.name : publication.category;
+  const authorNames = publication.authors.length > 0
+    ? publication.authors.map((a) => a.name).join(", ")
+    : "Athena Institute for Political Praxis";
+  const primaryAuthor = publication.authors[0]?.name || "Athena Institute for Political Praxis";
+
+  const categoryName = typeof publication.category === "object" && publication.category !== null
+    ? publication.category.name
+    : publication.category;
+
+  const citationText = `${authorNames} (${publication.year || 2026}). "${publication.title}". Athena Institute for Political Praxis (AIPP). DOI: ${publication.doi || "10.1080/aipp.2026"}.`;
+
+  const abstractText = publication.abstract || publication.description || "";
+
+  const articleSchema = buildArticleSchema({
+    title: publication.title,
+    description: abstractText.slice(0, 250),
+    path: `/research/${publication.slug || slug}`,
+    imageUrl: publication.coverImageUrl,
+    publishedAt: publication.publicationDate ? new Date(publication.publicationDate).toISOString() : undefined,
+    authorName: primaryAuthor,
+    articleType: "Article"
+  });
+
+  const breadcrumbSchema = buildBreadcrumbSchema([
+    { name: "Research", item: "/research" },
+    { name: publication.title, item: `/research/${publication.slug || slug}` }
+  ]);
 
   return (
     <main className="min-h-screen bg-background text-foreground flex flex-col font-sans">
-      <Navbar onOpenContact={() => setIsContactOpen(true)} />
+      <JsonLd schema={[articleSchema, breadcrumbSchema]} />
+      <Navbar />
 
       <section className="pt-36 pb-16 surface-muted border-b border-border">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-12 space-y-6">
@@ -93,7 +209,9 @@ export default function ResearchDetailPage({ params }: { params: Promise<{ slug:
                 </span>
               )}
               <span className="text-xs font-sans text-[#5C6470]">
-                {publication.publicationDate ? new Date(publication.publicationDate).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" }) : (publication.year || publication.date)}
+                {publication.publicationDate
+                  ? new Date(publication.publicationDate).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
+                  : (publication.year || "Published")}
               </span>
               {categoryName && (
                 <span className="px-3 py-1 rounded-full bg-white text-[#958772] text-[10px] font-sans font-semibold border border-[#0A192F]/10">
@@ -110,7 +228,7 @@ export default function ResearchDetailPage({ params }: { params: Promise<{ slug:
               <div>
                 <span className="text-[#5C6470] block text-[10px] uppercase font-semibold">Author(s)</span>
                 <span className="text-[#0D1B2A] font-semibold text-sm">
-                  {publication.authors?.map((a: any) => a.name).join(", ") || publication.author}
+                  {authorNames}
                 </span>
               </div>
               {publication.doi && (
@@ -126,7 +244,6 @@ export default function ResearchDetailPage({ params }: { params: Promise<{ slug:
 
       <section className="py-12 sm:py-16 bg-white flex-grow">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-12 space-y-10 sm:space-y-12">
-          
           <div className="p-5 sm:p-8 rounded-2xl sm:rounded-3xl bg-[#F7F6F2] border border-[#0A192F]/10 shadow-sm space-y-4">
             <h2 className="font-serif text-xl text-[#0D1B2A] font-semibold">Executive Abstract</h2>
             <p className="text-sm sm:text-base font-sans text-[#5C6470] font-light leading-relaxed">
@@ -152,13 +269,7 @@ export default function ResearchDetailPage({ params }: { params: Promise<{ slug:
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 sm:gap-3 w-full sm:w-auto">
-              <button
-                onClick={copyCitation}
-                className="w-full sm:w-auto justify-center px-5 py-2.5 rounded-full border border-[#0A192F]/30 text-[#0A192F] text-xs font-sans font-semibold hover:bg-[#0A192F]/5 transition-colors flex items-center gap-2"
-              >
-                {copiedCitation ? <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> : <Share2 className="w-3.5 h-3.5" />}
-                <span>{copiedCitation ? "Citation Copied" : "Copy Citation"}</span>
-              </button>
+              <PublicationCitationButton citationText={citationText} />
 
               {publication.pdfUrl && (
                 <a
@@ -200,12 +311,10 @@ export default function ResearchDetailPage({ params }: { params: Promise<{ slug:
               Document available via AIPP Library Request. Contact research taskforce for full text.
             </div>
           )}
-
         </div>
       </section>
 
-      <Footer onOpenContact={() => setIsContactOpen(true)} />
-      <ContactModal isOpen={isContactOpen} onClose={() => setIsContactOpen(false)} />
+      <Footer />
     </main>
   );
 }
