@@ -62,6 +62,59 @@ export const contactFormSchema = z.object({
 
 export type ContactFormData = z.infer<typeof contactFormSchema>;
 
+export type ContactFormField = "name" | "email" | "subject" | "organization" | "message";
+export type ContactFieldErrors = Partial<Record<ContactFormField, string>>;
+
+/**
+ * Extracts first per-field validation messages and a specific human-readable summary
+ * from either client Zod validation or `/api/contact` error payloads.
+ */
+export function formatContactValidationErrors(
+  fieldErrors?: Record<string, string[] | undefined>,
+  fallbackError?: string
+): { summary: string; fieldErrors: ContactFieldErrors } {
+  const mapped: ContactFieldErrors = {};
+  const orderedFields: ContactFormField[] = ["name", "email", "subject", "organization", "message"];
+  let firstMessage: string | undefined;
+
+  if (fieldErrors && typeof fieldErrors === "object") {
+    for (const field of orderedFields) {
+      const msg = fieldErrors[field]?.[0];
+      if (msg) {
+        mapped[field] = msg;
+        if (!firstMessage) firstMessage = msg;
+      }
+    }
+  }
+
+  return {
+    summary: firstMessage || fallbackError || "Please check the highlighted fields and try again.",
+    fieldErrors: mapped,
+  };
+}
+
+/**
+ * Validates contact/engagement form fields client-side using the shared Zod contract
+ * so users receive immediate field-specific feedback before network submission.
+ */
+export function validateContactFormClient(payload: {
+  name: string;
+  email: string;
+  subject: string;
+  organization?: string;
+  message: string;
+}): { valid: true } | { valid: false; summary: string; fieldErrors: ContactFieldErrors } {
+  const parsed = contactFormSchema.safeParse(payload);
+  if (parsed.success) {
+    return { valid: true };
+  }
+  const formatted = formatContactValidationErrors(
+    parsed.error.flatten().fieldErrors as Record<string, string[] | undefined>,
+    "Please correct the highlighted fields below."
+  );
+  return { valid: false, ...formatted };
+}
+
 export const adminInquiryUpdateSchema = z
   .object({
     status: z

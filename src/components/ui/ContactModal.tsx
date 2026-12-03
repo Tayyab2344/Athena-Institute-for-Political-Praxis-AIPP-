@@ -2,6 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { X, Send, CheckCircle2 } from "lucide-react";
+import {
+  formatContactValidationErrors,
+  validateContactFormClient,
+  type ContactFieldErrors,
+} from "@/lib/validations/contact";
 
 interface ContactModalProps {
   isOpen: boolean;
@@ -13,6 +18,7 @@ export default function ContactModal({ isOpen, onClose, defaultPathway = "Genera
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
   const [referenceNumber, setReferenceNumber] = useState("");
   const [formData, setFormData] = useState({
     name: "",
@@ -42,9 +48,18 @@ export default function ContactModal({ isOpen, onClose, defaultPathway = "Genera
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage("");
+    setFieldErrors({});
 
-    if (!formData.name.trim() || !formData.email.trim() || !formData.message.trim()) {
-      setErrorMessage("Please complete all required fields.");
+    const clientCheck = validateContactFormClient({
+      name: formData.name,
+      email: formData.email,
+      subject: formData.pathway,
+      organization: formData.organization,
+      message: formData.message,
+    });
+    if (!clientCheck.valid) {
+      setFieldErrors(clientCheck.fieldErrors);
+      setErrorMessage(clientCheck.summary);
       return;
     }
 
@@ -66,7 +81,9 @@ export default function ContactModal({ isOpen, onClose, defaultPathway = "Genera
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Failed to submit inquiry. Please try again.");
+        const formatted = formatContactValidationErrors(data.fieldErrors, data.error);
+        setFieldErrors(formatted.fieldErrors);
+        throw new Error(formatted.summary || "Failed to submit inquiry. Please try again.");
       }
 
       setReferenceNumber(data.referenceId || "");
@@ -150,10 +167,17 @@ export default function ContactModal({ isOpen, onClose, defaultPathway = "Genera
                 type="text"
                 required
                 value={formData.name}
-                onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                onChange={(e) => {
+                  setFormData({ ...formData, name: e.target.value });
+                  if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                }}
                 placeholder="Ambassador / Dr. / Ms. Full Name"
+                aria-invalid={Boolean(fieldErrors.name)}
                 className="w-full min-h-[44px] rounded-xl border border-border bg-background-muted px-4 py-2.5 sm:py-3 text-sm sm:text-xs text-foreground focus:border-primary focus:outline-none"
               />
+              {fieldErrors.name && (
+                <p className="mt-1 text-xs text-red-600">{fieldErrors.name}</p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4">
@@ -165,10 +189,17 @@ export default function ContactModal({ isOpen, onClose, defaultPathway = "Genera
                   type="email"
                   required
                   value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, email: e.target.value });
+                    if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                  }}
                   placeholder="name@institution.org"
+                  aria-invalid={Boolean(fieldErrors.email)}
                   className="w-full min-h-[44px] rounded-xl border border-border bg-background-muted px-4 py-2.5 sm:py-3 text-sm sm:text-xs text-foreground focus:border-primary focus:outline-none"
                 />
+                {fieldErrors.email && (
+                  <p className="mt-1 text-xs text-red-600">{fieldErrors.email}</p>
+                )}
               </div>
 
               <div>
@@ -208,11 +239,19 @@ export default function ContactModal({ isOpen, onClose, defaultPathway = "Genera
               <textarea
                 rows={4}
                 required
+                minLength={10}
                 value={formData.message}
-                onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                placeholder="Briefly describe how you wish to collaborate or contribute to AIPP..."
+                onChange={(e) => {
+                  setFormData({ ...formData, message: e.target.value });
+                  if (fieldErrors.message) setFieldErrors((prev) => ({ ...prev, message: undefined }));
+                }}
+                placeholder="Briefly describe how you wish to collaborate or contribute to AIPP (min. 10 characters)..."
+                aria-invalid={Boolean(fieldErrors.message)}
                 className="w-full rounded-xl border border-border bg-background-muted px-4 py-2.5 sm:py-3 text-sm sm:text-xs text-foreground focus:border-primary focus:outline-none"
               />
+              {fieldErrors.message && (
+                <p className="mt-1 text-xs text-red-600">{fieldErrors.message}</p>
+              )}
             </div>
 
             <div className="pt-2 flex justify-end">

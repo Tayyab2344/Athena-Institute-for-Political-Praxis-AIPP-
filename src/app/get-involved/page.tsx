@@ -9,6 +9,11 @@ import ContactModal from "@/components/ui/ContactModal";
 import Container from "@/components/ui/Container";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
 import {
+  formatContactValidationErrors,
+  validateContactFormClient,
+  type ContactFieldErrors,
+} from "@/lib/validations/contact";
+import {
   ArrowUpRight,
   CheckCircle2,
   Send,
@@ -45,6 +50,7 @@ export default function GetInvolvedPage() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
 
   const formRef = useRef<HTMLDivElement>(null);
 
@@ -60,9 +66,18 @@ export default function GetInvolvedPage() {
   const handleFormSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage("");
+    setFieldErrors({});
 
-    if (!formData.name.trim() || !formData.email.trim() || !formData.message.trim()) {
-      setErrorMessage("Please complete all required fields.");
+    const clientCheck = validateContactFormClient({
+      name: formData.name,
+      email: formData.email,
+      subject: `Get Involved: ${formData.pathway}`,
+      organization: formData.organization,
+      message: formData.message,
+    });
+    if (!clientCheck.valid) {
+      setFieldErrors(clientCheck.fieldErrors);
+      setErrorMessage(clientCheck.summary);
       return;
     }
 
@@ -84,7 +99,11 @@ export default function GetInvolvedPage() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Unable to submit your engagement application. Please try again.");
+        const formatted = formatContactValidationErrors(data.fieldErrors, data.error);
+        setFieldErrors(formatted.fieldErrors);
+        throw new Error(
+          formatted.summary || "Unable to submit your engagement application. Please try again."
+        );
       }
 
       setReferenceNumber(data.referenceId || "");
@@ -941,10 +960,19 @@ export default function GetInvolvedPage() {
                           type="text"
                           required
                           value={formData.name}
-                          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                          onChange={(e) => {
+                            setFormData({ ...formData, name: e.target.value });
+                            if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                          }}
                           placeholder="Ambassador / Dr. / Ms. Name"
-                          className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-white border border-[#D9DEE2] text-sm font-sans text-[#081D2E] focus:outline-hidden focus:border-[#0D2C49] transition-all"
+                          aria-invalid={Boolean(fieldErrors.name)}
+                          className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-white border text-sm font-sans text-[#081D2E] focus:outline-hidden transition-all ${
+                            fieldErrors.name ? "border-red-400 focus:border-red-500" : "border-[#D9DEE2] focus:border-[#0D2C49]"
+                          }`}
                         />
+                        {fieldErrors.name && (
+                          <p className="mt-1 text-xs text-red-600">{fieldErrors.name}</p>
+                        )}
                       </div>
 
                       <div>
@@ -960,10 +988,19 @@ export default function GetInvolvedPage() {
                           type="email"
                           required
                           value={formData.email}
-                          onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                          onChange={(e) => {
+                            setFormData({ ...formData, email: e.target.value });
+                            if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                          }}
                           placeholder="name@institution.org"
-                          className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-white border border-[#D9DEE2] text-sm font-sans text-[#081D2E] focus:outline-hidden focus:border-[#0D2C49] transition-all"
+                          aria-invalid={Boolean(fieldErrors.email)}
+                          className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-white border text-sm font-sans text-[#081D2E] focus:outline-hidden transition-all ${
+                            fieldErrors.email ? "border-red-400 focus:border-red-500" : "border-[#D9DEE2] focus:border-[#0D2C49]"
+                          }`}
                         />
+                        {fieldErrors.email && (
+                          <p className="mt-1 text-xs text-red-600">{fieldErrors.email}</p>
+                        )}
                       </div>
                     </div>
 
@@ -980,10 +1017,19 @@ export default function GetInvolvedPage() {
                         id="organization"
                         type="text"
                         value={formData.organization}
-                        onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, organization: e.target.value });
+                          if (fieldErrors.organization) setFieldErrors((prev) => ({ ...prev, organization: undefined }));
+                        }}
                         placeholder="Ministry, Academic Institution, Delegation, or NGO"
-                        className="w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-white border border-[#D9DEE2] text-sm font-sans text-[#081D2E] focus:outline-hidden focus:border-[#0D2C49] transition-all"
+                        aria-invalid={Boolean(fieldErrors.organization)}
+                        className={`w-full min-h-[46px] px-4 py-2.5 rounded-xl bg-white border text-sm font-sans text-[#081D2E] focus:outline-hidden transition-all ${
+                          fieldErrors.organization ? "border-red-400 focus:border-red-500" : "border-[#D9DEE2] focus:border-[#0D2C49]"
+                        }`}
                       />
+                      {fieldErrors.organization && (
+                        <p className="mt-1 text-xs text-red-600">{fieldErrors.organization}</p>
+                      )}
                     </div>
 
                     {/* Statement of Purpose */}
@@ -999,11 +1045,21 @@ export default function GetInvolvedPage() {
                         id="message"
                         rows={4}
                         required
+                        minLength={10}
                         value={formData.message}
-                        onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                        placeholder="Briefly describe how you or your institution wish to engage with AIPP..."
-                        className="w-full p-4 rounded-xl bg-white border border-[#D9DEE2] text-sm font-sans text-[#081D2E] focus:outline-hidden focus:border-[#0D2C49] transition-all resize-y"
+                        onChange={(e) => {
+                          setFormData({ ...formData, message: e.target.value });
+                          if (fieldErrors.message) setFieldErrors((prev) => ({ ...prev, message: undefined }));
+                        }}
+                        placeholder="Briefly describe how you or your institution wish to engage with AIPP (minimum 10 characters)..."
+                        aria-invalid={Boolean(fieldErrors.message)}
+                        className={`w-full p-4 rounded-xl bg-white border text-sm font-sans text-[#081D2E] focus:outline-hidden transition-all resize-y ${
+                          fieldErrors.message ? "border-red-400 focus:border-red-500" : "border-[#D9DEE2] focus:border-[#0D2C49]"
+                        }`}
                       />
+                      {fieldErrors.message && (
+                        <p className="mt-1 text-xs text-red-600">{fieldErrors.message}</p>
+                      )}
                     </div>
 
                     {/* Submit Action (strict rounded-full) */}
