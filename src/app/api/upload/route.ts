@@ -14,8 +14,7 @@ import {
   uploadImageToCloudinary,
   uploadPdfToCloudinary,
   deleteCloudinaryAsset,
-  isAllowedFolder,
-  AllowedUploadFolder,
+  resolveCloudinaryUploadFolder,
 } from "@/lib/cloudinary";
 
 const DEFAULT_MAX_PROXY_UPLOAD_BYTES = 4 * 1024 * 1024;
@@ -91,15 +90,10 @@ export async function POST(request: Request) {
     }
 
     const requestedFolder = formData.get("folder") as string | null;
-    let targetFolder: AllowedUploadFolder;
-
-    if (requestedFolder && isAllowedFolder(requestedFolder)) {
-      targetFolder = requestedFolder;
-    } else if (inspection.detectedType === "pdf") {
-      targetFolder = "aipp/publications/documents";
-    } else {
-      targetFolder = "aipp/publications/covers";
-    }
+    const targetFolder = resolveCloudinaryUploadFolder(
+      requestedFolder,
+      inspection.detectedType === "pdf" ? "pdf" : "image"
+    );
 
     let uploadResult;
     if (inspection.detectedType === "pdf") {

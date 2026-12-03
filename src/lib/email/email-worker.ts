@@ -2,7 +2,30 @@ import crypto from "crypto";
 import { prisma } from "@/lib/prisma";
 import { EmailStatus, EmailOutbox } from "@prisma/client";
 import { createSmtpTransport, getSmtpConfig } from "./smtp-config";
+import { isRehearsalEnvironment } from "@/lib/seo/siteUrl";
 import type { Transporter } from "nodemailer";
+
+export function isAllowedRehearsalRecipient(
+  recipientEmail: string,
+  customEnv: Record<string, string | undefined> = process.env
+): boolean {
+  const normalizedTarget = (recipientEmail || "").trim().toLowerCase();
+  if (!normalizedTarget) return false;
+
+  const allowed = new Set<string>();
+  const testRecipient = (customEnv.SMTP_TEST_RECIPIENT || "").trim().toLowerCase();
+  if (testRecipient) allowed.add(testRecipient);
+
+  const extra = (customEnv.REHEARSAL_ALLOWED_EMAIL_RECIPIENTS || "").trim();
+  if (extra) {
+    for (const item of extra.split(",")) {
+      const cleaned = item.trim().toLowerCase();
+      if (cleaned) allowed.add(cleaned);
+    }
+  }
+
+  return allowed.has(normalizedTarget);
+}
 
 if (typeof window !== "undefined") {
   throw new Error("Email worker must never be imported in browser environments.");
@@ -882,6 +905,37 @@ export async function processEmailOutboxBatch(
       const toAddress = safeRecipientName
         ? `"${safeRecipientName}" <${email.recipientEmail}>`
         : email.recipientEmail;
+
+      if (!options.customTransporter && isRehearsalEnvironment(process.env)) {
+        if (!isAllowedRehearsalRecipient(email.recipientEmail, process.env)) {
+          const blockedReason =
+            "BLOCKED_REHEARSAL_RECIPIENT: Live SMTP transmission in rehearsal mode is restricted exclusively to SMTP_TEST_RECIPIENT.";
+          const blockUpdate = await prisma.emailOutbox.updateMany({
+            where: {
+              id: email.id,
+              claimToken: email.claimToken,
+              status: EmailStatus.PROCESSING,
+            },
+            data: {
+              status: EmailStatus.FAILED,
+              failedAt: new Date(),
+              attemptCount: currentAttempt,
+              lockedAt: null,
+              lockedBy: null,
+              claimToken: null,
+              nextRetryAt: null,
+              lastError: blockedReason,
+            },
+          });
+          if (blockUpdate.count > 0) {
+            await syncInquiryReplyOnOutboxTransition(email.id, EmailStatus.FAILED);
+            failed++;
+          } else {
+            lostOwnership++;
+          }
+          continue;
+        }
+      }
 
       const stableMessageId = buildStableMessageId(
         email.id,

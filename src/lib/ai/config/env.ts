@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { maskSecret as sharedMaskSecret } from "@/lib/config/env";
 
 const booleanEnvSchema = z
   .string()
@@ -84,14 +85,5 @@ export function isAiEnabled(config?: AiConfig): boolean {
 }
 
 export function maskSecret(secret?: string): string {
-  if (!secret || typeof secret !== "string" || secret.trim().length === 0) {
-    return "[NOT_SET]";
-  }
-  const clean = secret.trim();
-  if (clean.length <= 8) {
-    return "***";
-  }
-  const prefix = clean.slice(0, 4);
-  const suffix = clean.slice(-4);
-  return `${prefix}...${suffix}`;
+  return sharedMaskSecret(secret);
 }

@@ -1,7 +1,7 @@
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { getAiConfig } from "@/lib/ai/config/env";
 import { processAiIndexingBatch } from "@/lib/ai/indexing/worker";
+import { redactSecretsInText, verifyCronBearerSecret } from "@/lib/config/env";
 
 export const dynamic = "force-dynamic";
 
@@ -10,31 +10,26 @@ const NO_CACHE_HEADERS = {
   Pragma: "no-cache"
 };
 
-function verifyIndexingCronSecret(request: Request): boolean {
-  const serverSecret = getAiConfig().AI_INDEXING_CRON_SECRET.trim();
-  if (!serverSecret) {
-    return false;
+/**
+ * Shared handler supporting both POST (external schedulers/manual trigger)
+ * and GET (native Vercel Cron invocation) with identical authorization checks.
+ */
+async function handleAiIndexingCron(request: Request): Promise<NextResponse> {
+  const auth = verifyCronBearerSecret(request, "AI_INDEXING_CRON_SECRET");
+  if (!auth.configured) {
+    return NextResponse.json(
+      { error: "AI_INDEXING_CRON_SECRET is not properly configured on the server." },
+      { status: 500, headers: NO_CACHE_HEADERS }
+    );
   }
 
-  const authHeader = request.headers.get("authorization") || "";
-  const provided = authHeader.startsWith("Bearer ")
-    ? authHeader.slice(7).trim()
-    : (request.headers.get("x-cron-secret") || "").trim();
-
-  if (!provided) {
-    return false;
+  if (!auth.authorized) {
+    return NextResponse.json(
+      { error: "Unauthorized AI indexing cron invocation." },
+      { status: 401, headers: NO_CACHE_HEADERS }
+    );
   }
 
-  const a = Buffer.from(serverSecret, "utf8");
-  const b = Buffer.from(provided, "utf8");
-  if (a.length !== b.length) {
-    return false;
-  }
-
-  return crypto.timingSafeEqual(a, b);
-}
-
-export async function POST(request: Request) {
   const config = getAiConfig();
 
   if (!config.AI_INDEXING_ENABLED) {
@@ -48,29 +43,24 @@ export async function POST(request: Request) {
     );
   }
 
-  if (!config.AI_INDEXING_CRON_SECRET.trim()) {
-    return NextResponse.json(
-      { error: "AI_INDEXING_CRON_SECRET is not configured on the server." },
-      { status: 500, headers: NO_CACHE_HEADERS }
-    );
-  }
-
-  if (!verifyIndexingCronSecret(request)) {
-    return NextResponse.json(
-      { error: "Unauthorized AI indexing cron invocation." },
-      { status: 401, headers: NO_CACHE_HEADERS }
-    );
-  }
-
   try {
     const summary = await processAiIndexingBatch();
     return NextResponse.json({ success: true, summary }, { status: 200, headers: NO_CACHE_HEADERS });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : "Indexing batch error";
+    const msg = redactSecretsInText(err instanceof Error ? err.message : "Indexing batch error");
+    console.error("[AI Indexing Cron Error]:", msg);
     return NextResponse.json(
       { success: false, error: msg },
       { status: 500, headers: NO_CACHE_HEADERS }
     );
   }
+}
+
+export async function POST(request: Request) {
+  return handleAiIndexingCron(request);
+}
+
+export async function GET(request: Request) {
+  return handleAiIndexingCron(request);
 }
 

@@ -1,5 +1,6 @@
 import { enqueueEmail, buildEventIdempotencyKey } from "./enqueue-service";
 import { sanitizeErrorMessage } from "./email-worker";
+import { isRehearsalEnvironment } from "@/lib/seo/siteUrl";
 import type { Prisma } from "@prisma/client";
 
 if (typeof window !== "undefined") {
@@ -45,8 +46,33 @@ export function escapeHtml(unsafe: string | null | undefined): string {
  * Official production domain: https://aipp.org.pk
  */
 export function getCanonicalAppUrl(): string {
+  const isRehearsal = isRehearsalEnvironment(process.env);
   const isProd = process.env.NODE_ENV === "production";
-  const envUrl = process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL;
+  const envUrl = process.env.APP_URL || process.env.SITE_URL || process.env.NEXT_PUBLIC_APP_URL;
+
+  if (isRehearsal) {
+    if (!envUrl || typeof envUrl !== "string" || !envUrl.trim()) {
+      throw new Error(
+        "REHEARSAL CONFIGURATION ERROR: APP_URL or SITE_URL is required in rehearsal mode and cannot fall back to https://aipp.org.pk."
+      );
+    }
+    let parsed: URL;
+    try {
+      parsed = new URL(envUrl.trim());
+    } catch {
+      throw new Error("REHEARSAL CONFIGURATION ERROR: APP_URL / SITE_URL is malformed.");
+    }
+    const host = parsed.hostname.toLowerCase();
+    if (host === "aipp.org.pk" || host === "www.aipp.org.pk") {
+      throw new Error(
+        `REHEARSAL CONFIGURATION ERROR: Rehearsal APP_URL/SITE_URL cannot target production domain (${host}).`
+      );
+    }
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      throw new Error("REHEARSAL CONFIGURATION ERROR: APP_URL must use http:// or https://.");
+    }
+    return parsed.origin;
+  }
 
   if (envUrl && typeof envUrl === "string") {
     try {
@@ -95,7 +121,7 @@ export function isInquiryEmailEnabled(): boolean {
 
 /**
  * Validates and retrieves the configured administrator notification recipient.
- * Returns null if unconfigured or invalid, logging a sanitized configuration warning.
+ * Returns null if unconfigured, invalid, or targeting real institutional domains in rehearsal mode.
  */
 export function getInquiryNotificationEmail(): string | null {
   const rawEmail = (process.env.INQUIRY_NOTIFICATION_EMAIL || "").trim();
@@ -111,7 +137,19 @@ export function getInquiryNotificationEmail(): string | null {
     return null;
   }
 
-  return rawEmail.toLowerCase();
+  const normalized = rawEmail.toLowerCase();
+  if (
+    isRehearsalEnvironment(process.env) &&
+    process.env.ALLOW_INSTITUTIONAL_REHEARSAL_EMAIL !== "true" &&
+    (normalized.endsWith("@aipp.org.pk") || normalized.endsWith("@aipp-praxis.org"))
+  ) {
+    console.warn(
+      "[Inquiry Emails]: Blocked real institutional domain in INQUIRY_NOTIFICATION_EMAIL during rehearsal mode."
+    );
+    return null;
+  }
+
+  return normalized;
 }
 
 /**

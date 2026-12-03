@@ -1,46 +1,27 @@
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { processScheduledPerspectives } from "@/lib/perspectives/scheduled-worker";
+import { redactSecretsInText, verifyCronBearerSecret } from "@/lib/config/env";
 
-function isValidSecretValue(secret: string): boolean {
-  const lower = secret.toLowerCase();
-  return (
-    secret.length >= 32 &&
-    !lower.includes("replace_with") &&
-    !lower.includes("changeme") &&
-    !lower.includes("placeholder")
-  );
-}
+export const dynamic = "force-dynamic";
 
-function timingSafeMatch(provided: string, expected: string): boolean {
-  const a = Buffer.from(provided, "utf8");
-  const b = Buffer.from(expected, "utf8");
-  if (a.length !== b.length) return false;
-  return crypto.timingSafeEqual(a, b);
-}
-
-function extractProvidedToken(request: Request): string {
-  const authHeader = request.headers.get("authorization");
-  if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
-    return authHeader.slice(7).trim();
-  }
-  return request.headers.get("x-cron-secret")?.trim() || "";
-}
+const NO_CACHE_HEADERS = {
+  "Cache-Control": "private, no-store, no-cache, must-revalidate",
+  Pragma: "no-cache",
+};
 
 async function handleScheduledPublishCron(request: Request): Promise<NextResponse> {
-  const expectedSecret = process.env.CRON_SECRET?.trim() || "";
-  if (!isValidSecretValue(expectedSecret)) {
+  const auth = verifyCronBearerSecret(request, "CRON_SECRET");
+  if (!auth.configured) {
     return NextResponse.json(
       { error: "Cron worker secret is not properly configured." },
-      { status: 500, headers: { "Cache-Control": "private, no-store" } }
+      { status: 500, headers: NO_CACHE_HEADERS }
     );
   }
 
-  const provided = extractProvidedToken(request);
-  if (!provided || !timingSafeMatch(provided, expectedSecret)) {
+  if (!auth.authorized) {
     return NextResponse.json(
       { error: "Unauthorized" },
-      { status: 401, headers: { "Cache-Control": "private, no-store" } }
+      { status: 401, headers: NO_CACHE_HEADERS }
     );
   }
 
@@ -53,13 +34,16 @@ async function handleScheduledPublishCron(request: Request): Promise<NextRespons
     const summary = await processScheduledPerspectives(limit);
     return NextResponse.json(
       { ok: true, ...summary },
-      { status: 200, headers: { "Cache-Control": "private, no-store" } }
+      { status: 200, headers: NO_CACHE_HEADERS }
     );
-  } catch (error) {
-    console.error("[Scheduled Publish Cron Error]:", error);
+  } catch (error: unknown) {
+    const safeMsg = redactSecretsInText(
+      error instanceof Error ? error.message : "Failed to process scheduled perspectives."
+    );
+    console.error("[Scheduled Publish Cron Error]:", safeMsg);
     return NextResponse.json(
       { error: "Failed to process scheduled perspectives." },
-      { status: 500, headers: { "Cache-Control": "private, no-store" } }
+      { status: 500, headers: NO_CACHE_HEADERS }
     );
   }
 }

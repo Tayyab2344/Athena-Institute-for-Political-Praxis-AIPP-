@@ -1,6 +1,6 @@
-import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { processEmailOutboxBatch } from "@/lib/email/email-worker";
+import { redactSecretsInText, verifyCronBearerSecret } from "@/lib/config/env";
 
 export const dynamic = "force-dynamic";
 
@@ -10,60 +10,25 @@ const NO_CACHE_HEADERS = {
 };
 
 /**
- * Validates the caller-supplied cron secret using constant-time comparison.
+ * Shared handler supporting both POST (external schedulers/manual trigger)
+ * and GET (native Vercel Cron invocation) with strong Bearer verification.
  */
-function verifyCronSecret(request: Request): boolean {
-  const serverSecret = process.env.CRON_SECRET?.trim();
-  if (!serverSecret || serverSecret.length === 0) {
-    return false;
-  }
-
-  // Extract from Authorization header (Bearer <secret>) or x-cron-secret header
-  const authHeader = request.headers.get("authorization") || "";
-  let providedSecret = "";
-
-  if (authHeader.startsWith("Bearer ")) {
-    providedSecret = authHeader.slice(7).trim();
-  } else {
-    providedSecret = (request.headers.get("x-cron-secret") || "").trim();
-  }
-
-  if (!providedSecret || providedSecret.length === 0) {
-    return false;
-  }
-
-  const serverSecretBuffer = Buffer.from(serverSecret, "utf-8");
-  const providedSecretBuffer = Buffer.from(providedSecret, "utf-8");
-
-  if (serverSecretBuffer.length !== providedSecretBuffer.length) {
-    return false;
-  }
-
-  return crypto.timingSafeEqual(serverSecretBuffer, providedSecretBuffer);
-}
-
-/**
- * POST /api/cron/email-outbox
- * Secure background worker endpoint for serverless cron orchestrators (e.g. Vercel Cron, GitHub Actions, AWS EventBridge, or curl).
- */
-export async function POST(request: Request) {
-  // 1. Authenticate cron trigger
-  if (!process.env.CRON_SECRET || process.env.CRON_SECRET.trim().length === 0) {
+async function handleEmailOutboxCron(request: Request): Promise<NextResponse> {
+  const auth = verifyCronBearerSecret(request, "CRON_SECRET");
+  if (!auth.configured) {
     return NextResponse.json(
-      { success: false, error: "CRON_SECRET is not configured on the server." },
+      { success: false, error: "CRON_SECRET is not properly configured on the server." },
       { status: 500, headers: NO_CACHE_HEADERS }
     );
   }
 
-  const isAuthorized = verifyCronSecret(request);
-  if (!isAuthorized) {
+  if (!auth.authorized) {
     return NextResponse.json(
       { success: false, error: "Unauthorized cron invocation. Invalid or missing secret." },
       { status: 401, headers: NO_CACHE_HEADERS }
     );
   }
 
-  // 2. Parse optional query parameters for batch size and timeout
   const url = new URL(request.url);
   const rawBatchSize = url.searchParams.get("batchSize");
   const batchSize = rawBatchSize ? Math.min(50, Math.max(1, parseInt(rawBatchSize, 10) || 10)) : 10;
@@ -93,11 +58,22 @@ export async function POST(request: Request) {
       { status: 200, headers: NO_CACHE_HEADERS }
     );
   } catch (workerErr: unknown) {
-    const errorMsg = workerErr instanceof Error ? workerErr.message : "Internal worker error";
+    const safeMsg = redactSecretsInText(
+      workerErr instanceof Error ? workerErr.message : "Internal worker error"
+    );
+    console.error("[Email Outbox Cron Error]:", safeMsg);
     return NextResponse.json(
-      { success: false, error: "Email processing error: " + errorMsg },
+      { success: false, error: "Email processing error: " + safeMsg },
       { status: 500, headers: NO_CACHE_HEADERS }
     );
   }
+}
+
+export async function POST(request: Request) {
+  return handleEmailOutboxCron(request);
+}
+
+export async function GET(request: Request) {
+  return handleEmailOutboxCron(request);
 }
 

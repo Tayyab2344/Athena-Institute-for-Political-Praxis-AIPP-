@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdminAuth } from "@/lib/auth/permissions";
 import { resolveRedirect } from "@/lib/redirects/service";
+import { isStrongSecret } from "@/lib/config/env";
 
 function timingSafeMatch(provided: string, expected: string): boolean {
   const a = Buffer.from(provided, "utf8");
@@ -20,7 +21,7 @@ function hasValidInternalSecret(request: NextRequest): boolean | "invalid" {
     ""
   ).trim();
 
-  if (expected.length < 32) {
+  if (!isStrongSecret(expected, 32)) {
     return "invalid";
   }
 

@@ -4,6 +4,8 @@ if (typeof window !== "undefined") {
 import { v2 as cloudinary, UploadApiResponse } from "cloudinary";
 import crypto from "crypto";
 import path from "path";
+import { isPlaceholderSecret, isTemplatePlaceholderValue } from "@/lib/config/env";
+import { isRehearsalEnvironment } from "@/lib/seo/siteUrl";
 
 export interface CloudinaryUploadResult {
   url: string;
@@ -16,7 +18,7 @@ export interface CloudinaryUploadResult {
   resourceType: string;
 }
 
-export type AllowedUploadFolder =
+export type BaseUploadFolder =
   | "aipp/publications/covers"
   | "aipp/publications/documents"
   | "aipp/journals/covers"
@@ -25,7 +27,9 @@ export type AllowedUploadFolder =
   | "aipp/test/phase7-1"
   | "aipp/test/phase7-2";
 
-export const ALLOWED_FOLDERS: readonly AllowedUploadFolder[] = [
+export type AllowedUploadFolder = BaseUploadFolder | string;
+
+export const ALLOWED_FOLDERS: readonly BaseUploadFolder[] = [
   "aipp/publications/covers",
   "aipp/publications/documents",
   "aipp/journals/covers",
@@ -35,19 +39,94 @@ export const ALLOWED_FOLDERS: readonly AllowedUploadFolder[] = [
   "aipp/test/phase7-2",
 ];
 
+const PRODUCTION_ROOT_PREFIXES = [
+  "aipp/publications",
+  "aipp/journals",
+  "aipp/authors",
+];
+
+export function getConfiguredRehearsalCloudinaryFolder(
+  customEnv: Record<string, string | undefined> = process.env
+): string | null {
+  const raw = (customEnv.CLOUDINARY_REHEARSAL_FOLDER || customEnv.CLOUDINARY_UPLOAD_FOLDER || "")
+    .trim()
+    .replace(/^\/+|\/+$/g, "");
+  if (!raw) return null;
+  const lower = raw.toLowerCase();
+  if (
+    lower === "aipp" ||
+    PRODUCTION_ROOT_PREFIXES.some((p) => lower === p || lower.startsWith(`${p}/`))
+  ) {
+    return null;
+  }
+  return raw;
+}
+
 export function isAllowedFolder(folder: string): folder is AllowedUploadFolder {
-  return (ALLOWED_FOLDERS as readonly string[]).includes(folder);
+  if ((ALLOWED_FOLDERS as readonly string[]).includes(folder)) {
+    return true;
+  }
+  if (isRehearsalEnvironment(process.env)) {
+    const prefix = getConfiguredRehearsalCloudinaryFolder(process.env);
+    if (prefix) {
+      return ALLOWED_FOLDERS.some((base) => folder === `${prefix}/${base.replace(/^aipp\//, "")}`) || folder === prefix;
+    }
+  }
+  return false;
+}
+
+/**
+ * Resolves the target Cloudinary folder cleanly, forcing all uploads under the
+ * configured rehearsal folder prefix whenever running in rehearsal mode.
+ */
+export function resolveCloudinaryUploadFolder(
+  requestedFolder: string | null | undefined,
+  detectedType: "image" | "pdf"
+): AllowedUploadFolder {
+  const baseFolder: BaseUploadFolder =
+    requestedFolder && (ALLOWED_FOLDERS as readonly string[]).includes(requestedFolder)
+      ? (requestedFolder as BaseUploadFolder)
+      : detectedType === "pdf"
+      ? "aipp/publications/documents"
+      : "aipp/publications/covers";
+
+  if (!isRehearsalEnvironment(process.env)) {
+    return baseFolder;
+  }
+
+  const rehearsalPrefix = getConfiguredRehearsalCloudinaryFolder(process.env);
+  if (!rehearsalPrefix) {
+    throw new Error(
+      "REHEARSAL CONFIGURATION ERROR: CLOUDINARY_REHEARSAL_FOLDER (or CLOUDINARY_UPLOAD_FOLDER) must be configured to a non-production prefix (for example 'aipp/rehearsal') before uploading in rehearsal mode."
+    );
+  }
+
+  if (baseFolder.startsWith("aipp/test/")) {
+    return baseFolder;
+  }
+
+  return `${rehearsalPrefix}/${baseFolder.replace(/^aipp\//, "")}`;
 }
 
 export function validateCloudinaryConfig(): { valid: boolean; missing: string[] } {
   const missing: string[] = [];
-  if (!process.env.CLOUDINARY_CLOUD_NAME) missing.push("CLOUDINARY_CLOUD_NAME");
-  if (!process.env.CLOUDINARY_API_KEY) missing.push("CLOUDINARY_API_KEY");
-  if (!process.env.CLOUDINARY_API_SECRET) missing.push("CLOUDINARY_API_SECRET");
+  const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim();
+  const apiKey = process.env.CLOUDINARY_API_KEY?.trim();
+  const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim();
+  const rawUrl = process.env.CLOUDINARY_URL?.trim();
 
-  if (missing.length > 0 && !process.env.CLOUDINARY_URL) {
+  if (!cloudName || isTemplatePlaceholderValue(cloudName)) missing.push("CLOUDINARY_CLOUD_NAME");
+  if (!apiKey || isTemplatePlaceholderValue(apiKey)) missing.push("CLOUDINARY_API_KEY");
+  if (!apiSecret || isPlaceholderSecret(apiSecret)) missing.push("CLOUDINARY_API_SECRET");
+
+  if (missing.length > 0 && (!rawUrl || isPlaceholderSecret(rawUrl))) {
     return { valid: false, missing };
   }
+
+  if (isRehearsalEnvironment(process.env) && !getConfiguredRehearsalCloudinaryFolder(process.env)) {
+    return { valid: false, missing: ["CLOUDINARY_REHEARSAL_FOLDER"] };
+  }
+
   return { valid: true, missing: [] };
 }
 
@@ -182,6 +261,21 @@ export async function deleteCloudinaryAsset(
 ): Promise<{ result: string }> {
   initializeCloudinary();
 
+  if (isRehearsalEnvironment(process.env)) {
+    const rehearsalPrefix = getConfiguredRehearsalCloudinaryFolder(process.env);
+    if (!rehearsalPrefix) {
+      throw new Error(
+        "REHEARSAL SAFETY VIOLATION: Refusing Cloudinary deletion in rehearsal without CLOUDINARY_REHEARSAL_FOLDER."
+      );
+    }
+    const normalizedId = publicId.replace(/^\/+/, "");
+    if (!normalizedId.startsWith(`${rehearsalPrefix}/`) && !normalizedId.startsWith("aipp/test/")) {
+      throw new Error(
+        `REHEARSAL SAFETY VIOLATION: Refusing to delete Cloudinary asset outside isolated rehearsal folder ('${rehearsalPrefix}/').`
+      );
+    }
+  }
+
   return new Promise((resolve, reject) => {
     cloudinary.uploader.destroy(
       publicId,
@@ -217,11 +311,20 @@ export async function listCloudinaryResources(options?: {
 }> {
   initializeCloudinary();
 
+  const rehearsalPrefix = isRehearsalEnvironment(process.env)
+    ? getConfiguredRehearsalCloudinaryFolder(process.env)
+    : null;
+  if (isRehearsalEnvironment(process.env) && !rehearsalPrefix) {
+    throw new Error(
+      "REHEARSAL SAFETY VIOLATION: CLOUDINARY_REHEARSAL_FOLDER is required before listing Cloudinary resources in rehearsal mode."
+    );
+  }
+
   return new Promise((resolve, reject) => {
     cloudinary.api.resources(
       {
         type: "upload",
-        prefix: options?.prefix || "aipp/",
+        prefix: options?.prefix || (rehearsalPrefix ? `${rehearsalPrefix}/` : "aipp/"),
         resource_type: options?.resourceType || "image",
         max_results: options?.maxResults || 100,
         next_cursor: options?.nextCursor
