@@ -3,6 +3,11 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Send, CheckCircle2, Mail, Building2, HelpCircle, ArrowUpRight, Loader2 } from "lucide-react";
+import {
+  formatContactValidationErrors,
+  validateContactFormClient,
+  type ContactFieldErrors,
+} from "@/lib/validations/contact";
 
 /* ─────────────────────────────────────────────────────────────
    Section 8 — "Connect With AIPP"
@@ -22,15 +27,24 @@ export default function ConnectSection() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedStatus, setSubmittedStatus] = useState<"idle" | "prepared">("idle");
   const [errorMessage, setErrorMessage] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<ContactFieldErrors>({});
 
   const [referenceId, setReferenceId] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage("");
+    setFieldErrors({});
 
-    if (!formData.name.trim() || !formData.email.trim() || !formData.message.trim()) {
-      setErrorMessage("Please complete all required fields.");
+    const clientCheck = validateContactFormClient({
+      name: formData.name,
+      email: formData.email,
+      subject: formData.inquiryType,
+      message: formData.message,
+    });
+    if (!clientCheck.valid) {
+      setFieldErrors(clientCheck.fieldErrors);
+      setErrorMessage(clientCheck.summary);
       return;
     }
 
@@ -51,7 +65,9 @@ export default function ConnectSection() {
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.error || "Unable to submit your inquiry. Please try again.");
+        const formatted = formatContactValidationErrors(data.fieldErrors, data.error);
+        setFieldErrors(formatted.fieldErrors);
+        throw new Error(formatted.summary || "Unable to submit your inquiry. Please try again.");
       }
 
       setReferenceId(data.referenceId || "");
@@ -284,10 +300,17 @@ export default function ConnectSection() {
                       type="text"
                       required
                       value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      onChange={(e) => {
+                        setFormData({ ...formData, name: e.target.value });
+                        if (fieldErrors.name) setFieldErrors((prev) => ({ ...prev, name: undefined }));
+                      }}
                       placeholder="Ambassador / Dr. / Ms. Name"
+                      aria-invalid={Boolean(fieldErrors.name)}
                       className="w-full min-h-[44px] px-4 py-2.5 sm:py-3 rounded-xl border border-white/15 bg-white/5 text-white placeholder-white/30 text-sm sm:text-xs focus:outline-none focus:border-[#B09C4B] focus:ring-1 focus:ring-[#B09C4B] transition-colors"
                     />
+                    {fieldErrors.name && (
+                      <p className="text-xs text-rose-300">{fieldErrors.name}</p>
+                    )}
                   </div>
 
                   {/* Email & Inquiry Pathway */}
@@ -305,10 +328,17 @@ export default function ConnectSection() {
                         type="email"
                         required
                         value={formData.email}
-                        onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                        onChange={(e) => {
+                          setFormData({ ...formData, email: e.target.value });
+                          if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                        }}
                         placeholder="address@organization.org"
+                        aria-invalid={Boolean(fieldErrors.email)}
                         className="w-full min-h-[44px] px-4 py-2.5 sm:py-3 rounded-xl border border-white/15 bg-white/5 text-white placeholder-white/30 text-sm sm:text-xs focus:outline-none focus:border-[#B09C4B] focus:ring-1 focus:ring-[#B09C4B] transition-colors"
                       />
+                      {fieldErrors.email && (
+                        <p className="text-xs text-rose-300">{fieldErrors.email}</p>
+                      )}
                     </div>
 
                     <div className="space-y-1.5">
@@ -347,11 +377,19 @@ export default function ConnectSection() {
                       id="contact-message"
                       rows={4}
                       required
+                      minLength={10}
                       value={formData.message}
-                      onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                      placeholder="Outline your proposal, research idea, or collaborative objective..."
+                      onChange={(e) => {
+                        setFormData({ ...formData, message: e.target.value });
+                        if (fieldErrors.message) setFieldErrors((prev) => ({ ...prev, message: undefined }));
+                      }}
+                      placeholder="Outline your proposal, research idea, or collaborative objective (min. 10 characters)..."
+                      aria-invalid={Boolean(fieldErrors.message)}
                       className="w-full px-4 py-2.5 sm:py-3 rounded-xl border border-white/15 bg-white/5 text-white placeholder-white/30 text-sm sm:text-xs focus:outline-none focus:border-[#B09C4B] focus:ring-1 focus:ring-[#B09C4B] transition-colors resize-none"
                     />
+                    {fieldErrors.message && (
+                      <p className="text-xs text-rose-300">{fieldErrors.message}</p>
+                    )}
                   </div>
 
                   {/* Submit Button */}
