@@ -1,11 +1,65 @@
 export const OFFICIAL_CANONICAL_DOMAIN = "https://aipp.org.pk";
 
+/**
+ * Returns true strictly when explicit rehearsal-mode environment flags are set.
+ * Production deployments (VERCEL_ENV=production or unset rehearsal flags) return false.
+ */
+export function isRehearsalEnvironment(
+  customEnv: Record<string, string | undefined> = process.env
+): boolean {
+  const appEnv = (customEnv.APP_ENV || customEnv.AIPP_ENV || "").trim().toLowerCase();
+  const rehearsalFlag = (customEnv.REHEARSAL_MODE || "").trim().toLowerCase();
+  return appEnv === "rehearsal" || rehearsalFlag === "true" || rehearsalFlag === "1";
+}
+
+function isProductionCanonicalHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  return h === "aipp.org.pk" || h === "www.aipp.org.pk";
+}
+
 export function validateSiteUrlConfiguration(
   rawUrl?: string,
-  env: string = process.env.NODE_ENV || "development"
+  env: string = process.env.NODE_ENV || "development",
+  customEnv: Record<string, string | undefined> = process.env
 ): { valid: boolean; error?: string } {
+  const isRehearsal = isRehearsalEnvironment(customEnv);
   const isProduction = env === "production";
   const trimmed = rawUrl?.trim();
+
+  if (isRehearsal) {
+    if (!trimmed) {
+      return {
+        valid: false,
+        error: "REHEARSAL CONFIGURATION ERROR: SITE_URL environment variable is required in rehearsal mode (for example http://localhost:3000 or an isolated preview HTTPS URL)."
+      };
+    }
+
+    let parsed: URL;
+    try {
+      parsed = new URL(trimmed);
+    } catch {
+      return {
+        valid: false,
+        error: `REHEARSAL CONFIGURATION ERROR: SITE_URL "${trimmed}" is not a valid absolute URL.`
+      };
+    }
+
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+      return {
+        valid: false,
+        error: `REHEARSAL CONFIGURATION ERROR: SITE_URL must use http:// or https:// protocol. Received: ${parsed.protocol}`
+      };
+    }
+
+    if (isProductionCanonicalHost(parsed.hostname)) {
+      return {
+        valid: false,
+        error: `REHEARSAL CONFIGURATION ERROR: Rehearsal SITE_URL cannot target production canonical domain (${parsed.hostname}).`
+      };
+    }
+
+    return { valid: true };
+  }
 
   if (isProduction) {
     if (!trimmed) {
@@ -57,10 +111,11 @@ export function validateSiteUrlConfiguration(
 
 export function getSiteUrl(): string {
   const isProduction = process.env.NODE_ENV === "production";
+  const isRehearsal = isRehearsalEnvironment(process.env);
   const rawUrl = process.env.SITE_URL?.trim();
 
-  const validation = validateSiteUrlConfiguration(rawUrl, process.env.NODE_ENV);
-  if (isProduction && !validation.valid) {
+  const validation = validateSiteUrlConfiguration(rawUrl, process.env.NODE_ENV, process.env);
+  if ((isProduction || isRehearsal) && !validation.valid) {
     throw new Error(validation.error);
   }
 
@@ -69,6 +124,9 @@ export function getSiteUrl(): string {
       const parsed = new URL(rawUrl);
       return parsed.origin;
     } catch {
+      if (isRehearsal) {
+        throw new Error("REHEARSAL CONFIGURATION ERROR: SITE_URL is malformed.");
+      }
       return "http://localhost:3000";
     }
   }

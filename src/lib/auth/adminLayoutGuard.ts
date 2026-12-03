@@ -11,7 +11,12 @@ export function evaluateAdminLayoutGuard(params: {
   user: SafeAdminUser | null;
 }): AdminLayoutDecision {
   const path = (params.currentPath || "").trim();
-  if (path === "/admin/login" || path.startsWith("/admin/login/")) {
+  if (
+    path === "/admin/login" ||
+    path.startsWith("/admin/login/") ||
+    path === "/admin/forgot-password" ||
+    path === "/admin/reset-password"
+  ) {
     return { action: "BYPASS_LOGIN" };
   }
 

@@ -1,5 +1,13 @@
 import type { NextConfig } from "next";
 
+const SENSITIVE_NO_CACHE_HEADERS = [
+  { key: "Cache-Control", value: "no-store, no-cache, must-revalidate, proxy-revalidate" },
+  { key: "Pragma", value: "no-cache" },
+  { key: "Expires", value: "0" },
+  { key: "Referrer-Policy", value: "no-referrer" },
+  { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
+];
+
 const nextConfig: NextConfig = {
   images: {
     remotePatterns: [
@@ -35,33 +43,31 @@ const nextConfig: NextConfig = {
       },
       {
         source: "/newsletter/verify",
-        headers: [
-          { key: "Cache-Control", value: "no-store, no-cache, must-revalidate, proxy-revalidate" },
-          { key: "Pragma", value: "no-cache" },
-          { key: "Expires", value: "0" },
-          { key: "Referrer-Policy", value: "no-referrer" },
-          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
-        ],
+        headers: SENSITIVE_NO_CACHE_HEADERS,
       },
       {
         source: "/newsletter/unsubscribe",
-        headers: [
-          { key: "Cache-Control", value: "no-store, no-cache, must-revalidate, proxy-revalidate" },
-          { key: "Pragma", value: "no-cache" },
-          { key: "Expires", value: "0" },
-          { key: "Referrer-Policy", value: "no-referrer" },
-          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
-        ],
+        headers: SENSITIVE_NO_CACHE_HEADERS,
       },
       {
         source: "/api/newsletter/:path*",
-        headers: [
-          { key: "Cache-Control", value: "no-store, no-cache, must-revalidate, proxy-revalidate" },
-          { key: "Pragma", value: "no-cache" },
-          { key: "Expires", value: "0" },
-          { key: "Referrer-Policy", value: "no-referrer" },
-          { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" },
-        ],
+        headers: SENSITIVE_NO_CACHE_HEADERS,
+      },
+      {
+        source: "/admin/forgot-password",
+        headers: SENSITIVE_NO_CACHE_HEADERS,
+      },
+      {
+        source: "/admin/reset-password",
+        headers: SENSITIVE_NO_CACHE_HEADERS,
+      },
+      {
+        source: "/admin/verify-email-change",
+        headers: SENSITIVE_NO_CACHE_HEADERS,
+      },
+      {
+        source: "/admin/account",
+        headers: SENSITIVE_NO_CACHE_HEADERS,
       },
     ];
   },

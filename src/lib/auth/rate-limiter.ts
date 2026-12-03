@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import { isIP } from "net";
 import { prisma } from "@/lib/prisma";
+import { isPlaceholderSecret } from "@/lib/config/env";
 
 const ALLOWED_PROXY_HEADERS = new Set([
   "x-vercel-forwarded-for",
@@ -11,22 +12,10 @@ const ALLOWED_PROXY_HEADERS = new Set([
 
 let ephemeralDevSalt: string | null = null;
 
-function isPlaceholderSalt(salt: string): boolean {
-  const lower = salt.toLowerCase();
-  return (
-    lower.includes("replace_with") ||
-    lower.includes("changeme") ||
-    lower.includes("placeholder") ||
-    lower.includes("default_salt") ||
-    lower.startsWith("your_") ||
-    new Set(lower).size < 8
-  );
-}
-
 export function getRateLimitSalt(): string {
   const configured = process.env.RATE_LIMIT_SALT?.trim() || "";
   if (process.env.NODE_ENV === "production") {
-    if (configured.length < 32 || isPlaceholderSalt(configured)) {
+    if (configured.length < 32 || isPlaceholderSecret(configured)) {
       throw new Error(
         "RATE_LIMIT_SALT must be at least 32 characters of high-entropy non-placeholder text in production."
       );
@@ -34,7 +23,7 @@ export function getRateLimitSalt(): string {
     return configured;
   }
 
-  if (configured.length >= 32 && !isPlaceholderSalt(configured)) {
+  if (configured.length >= 32 && !isPlaceholderSecret(configured)) {
     return configured;
   }
 

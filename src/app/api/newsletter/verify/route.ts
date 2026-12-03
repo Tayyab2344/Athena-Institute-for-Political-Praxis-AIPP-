@@ -16,7 +16,8 @@ const NO_CACHE_HEADERS = {
   "X-Content-Type-Options": "nosniff",
 };
 
-export async function GET(_request?: Request) {
+export async function GET(_request: Request) {
+  void _request;
   return NextResponse.json(
     {
       error:
