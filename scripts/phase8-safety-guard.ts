@@ -1,4 +1,6 @@
 import crypto from "crypto";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
 
 export interface BranchIdentityMetadata {
   branchName?: string;
@@ -22,9 +24,116 @@ export interface ColumnMetadata {
 
 const FORBIDDEN_HOST_PATTERNS = [
   "ep-bitter-haze-beiikbcd",
+  "ep-bitter-haze",
   "ep-round-truth-be0spwqo",
   "ep-rapid-art-beqq9j9s"
 ];
+
+const REHEARSAL_ISOLATED_ENV_KEYS = new Set([
+  "DATABASE_URL",
+  "DIRECT_URL",
+  "REHEARSAL_DATABASE_URL",
+  "REHEARSAL_BRANCH_NAME",
+  "REHEARSAL_PARENT_BRANCH_NAME",
+  "REHEARSAL_BRANCH_ID",
+  "REHEARSAL_PROJECT_ID",
+  "APP_ENV",
+  "AIPP_ENV",
+  "REHEARSAL_MODE",
+  "SITE_URL",
+  "APP_URL",
+  "NEXT_PUBLIC_APP_URL",
+  "ALLOWED_ORIGINS",
+  "CRON_SECRET",
+  "AI_INDEXING_CRON_SECRET",
+  "REDIRECT_RESOLVE_SECRET",
+  "RATE_LIMIT_SALT",
+  "ADMIN_BOOTSTRAP_NAME",
+  "ADMIN_BOOTSTRAP_EMAIL",
+  "ADMIN_BOOTSTRAP_PASSWORD",
+  "SMTP_HOST",
+  "SMTP_PORT",
+  "SMTP_SECURE",
+  "SMTP_USER",
+  "SMTP_PASS",
+  "SMTP_PASSWORD",
+  "SMTP_FROM",
+  "SMTP_FROM_EMAIL",
+  "SMTP_FROM_NAME",
+  "EMAIL_FROM",
+  "EMAIL_SERVER_HOST",
+  "EMAIL_SERVER_PORT",
+  "EMAIL_SERVER_USER",
+  "EMAIL_SERVER_PASSWORD",
+  "SMTP_TEST_RECIPIENT",
+  "INQUIRY_NOTIFICATION_EMAIL",
+  "CLOUDINARY_CLOUD_NAME",
+  "CLOUDINARY_API_KEY",
+  "CLOUDINARY_API_SECRET",
+  "CLOUDINARY_URL",
+  "CLOUDINARY_REHEARSAL_FOLDER",
+  "CLOUDINARY_UPLOAD_FOLDER",
+]);
+
+function parseEnvFileEntries(filePath: string): Array<[string, string]> {
+  if (!existsSync(filePath)) {
+    return [];
+  }
+  const raw = readFileSync(filePath, "utf8");
+  const entries: Array<[string, string]> = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eqIdx = trimmed.indexOf("=");
+    if (eqIdx === -1) continue;
+    const key = trimmed.slice(0, eqIdx).trim();
+    if (!key) continue;
+    let val = trimmed.slice(eqIdx + 1).trim();
+    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
+      val = val.slice(1, -1);
+    }
+    entries.push([key, val]);
+  }
+  return entries;
+}
+
+/**
+ * Loads ONLY `.env.rehearsal` without reading `.env` or `.env.local`.
+ * Values in `.env.rehearsal` intentionally override stale ambient OS env variables.
+ */
+export function loadStrictRehearsalEnvOnly(cwd: string = process.cwd()): {
+  fileExists: boolean;
+  filePath: string;
+  loadedKeys: string[];
+} {
+  const filePath = path.resolve(cwd, ".env.rehearsal");
+  const fileExists = existsSync(filePath);
+  const loadedKeys: string[] = [];
+  for (const [key, val] of parseEnvFileEntries(filePath)) {
+    process.env[key] = val;
+    loadedKeys.push(key);
+  }
+  return { fileExists, filePath, loadedKeys };
+}
+
+/**
+ * Loads `.env.rehearsal` (if present) without overriding already-set process.env keys,
+ * and loads only safe non-isolated service defaults from `.env.local`.
+ * Never reads `.env`, and never inherits DB, URL, SMTP, Cloudinary, Cron, or Bootstrap secrets from `.env.local`.
+ */
+export function loadRehearsalEnvFiles(cwd: string = process.cwd()): void {
+  loadStrictRehearsalEnvOnly(cwd);
+
+  const localEnvPath = path.resolve(cwd, ".env.local");
+  for (const [key, val] of parseEnvFileEntries(localEnvPath)) {
+    if (REHEARSAL_ISOLATED_ENV_KEYS.has(key)) {
+      continue;
+    }
+    if (process.env[key] === undefined || process.env[key] === "") {
+      process.env[key] = val;
+    }
+  }
+}
 
 export function maskConnectionUrl(urlStr: string): string {
   try {
@@ -40,7 +149,8 @@ export function maskConnectionUrl(urlStr: string): string {
 
 export function validateRehearsalUrlString(
   rehearsalUrl: string | undefined,
-  metaOverride?: BranchIdentityMetadata
+  metaOverride?: BranchIdentityMetadata,
+  options?: { requireBranchMetadata?: boolean }
 ): VerifiedRehearsalConnection {
   if (!rehearsalUrl || rehearsalUrl.trim().length === 0) {
     throw new Error("SAFETY ERROR: REHEARSAL_DATABASE_URL environment variable is not set.");
@@ -51,6 +161,12 @@ export function validateRehearsalUrlString(
     parsed = new URL(rehearsalUrl);
   } catch {
     throw new Error("SAFETY ERROR: REHEARSAL_DATABASE_URL is not a valid URL.");
+  }
+
+  if (parsed.protocol !== "postgresql:" && parsed.protocol !== "postgres:") {
+    throw new Error(
+      `SAFETY ERROR: REHEARSAL_DATABASE_URL must use postgresql:// or postgres:// scheme (received '${parsed.protocol}').`
+    );
   }
 
   const host = parsed.hostname.toLowerCase();
@@ -77,6 +193,18 @@ export function validateRehearsalUrlString(
   const branchId = rawBranchId === "br-young-shape-becmcu09" ? "br-square-wildflower-benhh7fy" : rawBranchId;
   const projectId = metaOverride?.projectId || process.env.REHEARSAL_PROJECT_ID;
 
+  if (options?.requireBranchMetadata) {
+    const missingMeta: string[] = [];
+    if (!branchName?.trim()) missingMeta.push("REHEARSAL_BRANCH_NAME");
+    if (!parentBranchName?.trim()) missingMeta.push("REHEARSAL_PARENT_BRANCH_NAME");
+    if (!branchId?.trim()) missingMeta.push("REHEARSAL_BRANCH_ID");
+    if (missingMeta.length > 0) {
+      throw new Error(
+        `BRANCH METADATA ERROR: Missing required rehearsal branch identity variables: ${missingMeta.join(", ")}.`
+      );
+    }
+  }
+
   if (parentBranchName) {
     const normalizedParent = parentBranchName.trim().toLowerCase();
     const allowedParents = ["production", "main"];
@@ -100,8 +228,42 @@ export function validateRehearsalUrlString(
   };
 }
 
-export function getVerifiedRehearsalDatabaseUrl(): VerifiedRehearsalConnection {
-  return validateRehearsalUrlString(process.env.REHEARSAL_DATABASE_URL);
+export function getVerifiedRehearsalDatabaseUrl(
+  options?: { requireBranchMetadata?: boolean }
+): VerifiedRehearsalConnection {
+  return validateRehearsalUrlString(process.env.REHEARSAL_DATABASE_URL, undefined, options);
+}
+
+/**
+ * Loads isolated rehearsal environment configuration, enforces strict production-host
+ * exclusion via `getVerifiedRehearsalDatabaseUrl()`, strips `DIRECT_URL`, and binds `DATABASE_URL`
+ * exclusively to the verified rehearsal connection string before Prisma initialization.
+ */
+export function establishRehearsalDatabaseEnv(cwd: string = process.cwd()): VerifiedRehearsalConnection {
+  loadRehearsalEnvFiles(cwd);
+  const connection = getVerifiedRehearsalDatabaseUrl();
+  delete process.env.DIRECT_URL;
+  process.env.DATABASE_URL = connection.url;
+  return connection;
+}
+
+/**
+ * Strict full-rehearsal bootstrap: loads ONLY `.env.rehearsal` (requires file existence),
+ * mandates branch metadata, enforces rehearsal URLs/isolation flags, and strips `DIRECT_URL`.
+ */
+export function establishStrictRehearsalEnv(cwd: string = process.cwd()): VerifiedRehearsalConnection {
+  const loaded = loadStrictRehearsalEnvOnly(cwd);
+  if (!loaded.fileExists) {
+    throw new Error(
+      `REHEARSAL ENVIRONMENT ERROR: Required '${loaded.filePath}' does not exist. Create .env.rehearsal from .env.rehearsal.example first.`
+    );
+  }
+  const connection = getVerifiedRehearsalDatabaseUrl({ requireBranchMetadata: true });
+  delete process.env.DIRECT_URL;
+  process.env.DATABASE_URL = connection.url;
+  process.env.APP_ENV = "rehearsal";
+  process.env.REHEARSAL_MODE = "true";
+  return connection;
 }
 
 export function normalizeNumericString(str: string): string {

@@ -1,34 +1,3 @@
-import { readFileSync, existsSync } from "node:fs";
-import path from "node:path";
-
-function applyEnvLocalOverrides() {
-  const envLocalPath = path.resolve(process.cwd(), ".env.local");
-  if (!existsSync(envLocalPath)) {
-    throw new Error(".env.local is required for rehearsal indexing.");
-  }
-  const raw = readFileSync(envLocalPath, "utf8");
-  for (const line of raw.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eqIdx = trimmed.indexOf("=");
-    if (eqIdx === -1) continue;
-    const key = trimmed.slice(0, eqIdx).trim();
-    let val = trimmed.slice(eqIdx + 1).trim();
-    if ((val.startsWith('"') && val.endsWith('"')) || (val.startsWith("'") && val.endsWith("'"))) {
-      val = val.slice(1, -1);
-    }
-    process.env[key] = val;
-  }
-  if (!process.env.REHEARSAL_DATABASE_URL && process.env.DATABASE_URL) {
-    process.env.REHEARSAL_DATABASE_URL = process.env.DATABASE_URL;
-  }
-  process.env.REHEARSAL_BRANCH_NAME = "rehearsal-phase810";
-  process.env.REHEARSAL_PARENT_BRANCH_NAME = "production";
-  if (!process.env.SITE_URL) {
-    process.env.SITE_URL = "https://aipp.org.pk";
-  }
-}
-
 function l2Norm(vec: number[]): number {
   let s = 0;
   for (let i = 0; i < vec.length; i++) s += vec[i] * vec[i];
@@ -36,10 +5,13 @@ function l2Norm(vec: number[]): number {
 }
 
 async function main() {
-  applyEnvLocalOverrides();
+  const { establishRehearsalDatabaseEnv, maskConnectionUrl } = await import("./phase8-safety-guard");
+  const conn = establishRehearsalDatabaseEnv();
+  if (!process.env.SITE_URL) {
+    process.env.SITE_URL = "https://aipp.org.pk";
+  }
 
   const { prisma } = await import("../src/lib/prisma");
-  const { getVerifiedRehearsalDatabaseUrl, maskConnectionUrl } = await import("./phase8-safety-guard");
   const { getAiConfig, isAiEnabled, maskSecret, clearAiConfigCache } = await import("../src/lib/ai/config/env");
   const { clearProviderCache, getAiProvider } = await import("../src/lib/ai/providers/registry");
   const { discoverEligiblePublicEntities, enqueueEligiblePublicEntities } = await import("../src/lib/ai/indexing/sync");
@@ -49,7 +21,6 @@ async function main() {
   clearAiConfigCache();
   clearProviderCache();
 
-  const conn = getVerifiedRehearsalDatabaseUrl();
   const cfg = getAiConfig();
 
   console.log("TARGET_HOST:", conn.host, maskConnectionUrl(conn.url));

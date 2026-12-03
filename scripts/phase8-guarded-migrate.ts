@@ -1,5 +1,9 @@
 import { spawnSync } from "child_process";
-import { getVerifiedRehearsalDatabaseUrl, maskConnectionUrl } from "./phase8-safety-guard";
+import {
+  getVerifiedRehearsalDatabaseUrl,
+  loadStrictRehearsalEnvOnly,
+  maskConnectionUrl,
+} from "./phase8-safety-guard";
 
 export function runGuardedMigration(): { success: boolean; status: number } {
   const connection = getVerifiedRehearsalDatabaseUrl();
@@ -10,6 +14,7 @@ export function runGuardedMigration(): { success: boolean; status: number } {
 
   const childEnv = { ...process.env };
   delete childEnv.DATABASE_URL;
+  delete childEnv.DIRECT_URL;
   childEnv.DATABASE_URL = connection.url;
 
   console.log("Executing 'prisma migrate deploy --schema=./prisma/schema.prisma' against verified rehearsal target...");
@@ -32,6 +37,7 @@ export function runGuardedMigration(): { success: boolean; status: number } {
 }
 
 if (process.env.NODE_ENV !== "test" && require.main === module) {
+  loadStrictRehearsalEnvOnly();
   const res = runGuardedMigration();
   if (!res.success) {
     process.exit(res.status);

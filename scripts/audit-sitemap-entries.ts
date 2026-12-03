@@ -1,10 +1,8 @@
-import { getVerifiedRehearsalDatabaseUrl } from "./phase8-safety-guard";
-
-const connection = getVerifiedRehearsalDatabaseUrl();
-process.env.DATABASE_URL = connection.url;
-process.env.SITE_URL = "https://aipp.org.pk";
+import { establishRehearsalDatabaseEnv } from "./phase8-safety-guard";
 
 async function main() {
+  establishRehearsalDatabaseEnv();
+  const baseUrl = process.env.SITE_URL?.trim() || "http://localhost:3000";
   const { default: sitemap } = await import("../src/app/sitemap");
   const entries = await sitemap();
 
@@ -16,7 +14,7 @@ async function main() {
 
     let status = 0;
     try {
-      const res = await fetch(`http://localhost:3000${path}`, {
+      const res = await fetch(`${baseUrl.replace(/\/+$/, "")}${path}`, {
         headers: { "x-internal-audit": "1" }
       });
       status = res.status;

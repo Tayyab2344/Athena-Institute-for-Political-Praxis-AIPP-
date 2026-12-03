@@ -1,0 +1,42 @@
+name: AIPP Cron - Email Outbox
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: aipp-cron-email-outbox
+  cancel-in-progress: false
+
+jobs:
+  dispatch-email-outbox:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Invoke /api/cron/email-outbox
+        env:
+          AIPP_APP_URL: ${{ secrets.AIPP_APP_URL }}
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${AIPP_APP_URL:-}" ] || [ -z "${CRON_SECRET:-}" ]; then
+            echo "AIPP_APP_URL or CRON_SECRET GitHub secret is not configured; skipping outbox cron run."
+            exit 0
+          fi
+
+          BASE_URL="${AIPP_APP_URL%/}"
+          HTTP_STATUS=$(curl -sS -o /tmp/cron-outbox.json -w "%{http_code}" \
+            -X POST "${BASE_URL}/api/cron/email-outbox" \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            -H "Content-Type: application/json" \
+            --max-time 60)
+
+          echo "HTTP status: ${HTTP_STATUS}"
+          cat /tmp/cron-outbox.json
+          echo ""
+
+          if [ "${HTTP_STATUS}" -lt 200 ] || [ "${HTTP_STATUS}" -ge 300 ]; then
+            exit 1
+          fi
+
