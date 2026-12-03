@@ -10,6 +10,7 @@ import {
   User,
   ExternalLink,
   ChevronLeft,
+  ShieldCheck,
 } from "lucide-react";
 import { AdminRole } from "@prisma/client";
 import { SafeAdminUser } from "@/lib/auth/session";
@@ -111,6 +112,15 @@ function deriveAdminBreadcrumbs(pathname: string): CrumbSegment[] {
   }
   if (pathname === "/admin/email") {
     return [{ label: "Email & SMTP" }];
+  }
+  if (pathname === "/admin/account") {
+    return [{ label: "Account Security" }];
+  }
+  if (pathname === "/admin/verify-email-change") {
+    return [
+      { label: "Account Security", href: "/admin/account" },
+      { label: "Verify Email Change" },
+    ];
   }
 
   return [{ label: "Workspace" }];
@@ -317,6 +327,15 @@ export default function AdminTopNav({
                 >
                   <User className="w-3.5 h-3.5 text-[#64717C]" />
                   <span>Overview</span>
+                </Link>
+
+                <Link
+                  href="/admin/account"
+                  onClick={() => setDropdownOpen(false)}
+                  className="w-full text-left px-3.5 py-1.5 text-xs text-[#081D2E] hover:bg-[#F7F7F7] flex items-center gap-2 transition-colors"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#64717C]" />
+                  <span>Account Security</span>
                 </Link>
 
                 <Link

@@ -5,16 +5,26 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ShieldCheck, Lock, Mail, Eye, EyeOff, Loader2, ArrowLeft } from "lucide-react";
+import { resolvePostLoginDestination, resolveSafeAdminFromPath } from "@/lib/auth/loginRedirect";
 
 export default function AdminLoginPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const rawFrom = searchParams.get("from") || "/admin";
-  const from = rawFrom.startsWith("/admin") && !rawFrom.startsWith("/admin/login") ? rawFrom : "/admin";
+  const rawFrom = searchParams.get("from");
+  const from = resolveSafeAdminFromPath(rawFrom);
   const errorParam = searchParams.get("error");
+  const noticeParam = searchParams.get("notice");
   const initialError =
     errorParam === "account_unavailable"
       ? "Your administrator account is unavailable or suspended."
+      : "";
+  const noticeBanner =
+    noticeParam === "password_reset"
+      ? "Your password has been reset and existing sessions were signed out. Please log in with your new password."
+      : noticeParam === "password_changed"
+      ? "Your password has been changed and all sessions were signed out. Please log in with your new password."
+      : noticeParam === "email_changed"
+      ? "Your institutional email address has been verified and updated. Please sign in with your updated email."
       : "";
 
   const [email, setEmail] = useState("");
@@ -50,8 +60,13 @@ export default function AdminLoginPage() {
         return;
       }
 
-      // Successful login -> route to intended destination
-      router.push(from);
+      // Successful login -> route to intended destination, preserving verified hash fragment only for email verification
+      const currentHash = typeof window !== "undefined" ? window.location.hash : "";
+      const targetDestination = resolvePostLoginDestination(from, currentHash);
+      if (typeof window !== "undefined" && currentHash) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+      router.push(targetDestination);
       router.refresh();
     } catch {
       setErrorMessage("Network error. Unable to connect to authentication server.");
@@ -107,6 +122,16 @@ export default function AdminLoginPage() {
 
           {/* Form Container */}
           <div className="bg-white rounded-2xl border border-[#0D2C49]/10 p-6 sm:p-8 shadow-sm">
+            {noticeBanner && (
+              <div
+                role="status"
+                className="mb-6 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs font-sans flex items-start gap-2.5"
+              >
+                <div className="w-1.5 h-1.5 rounded-full bg-emerald-600 mt-1.5 shrink-0" />
+                <span className="leading-relaxed">{noticeBanner}</span>
+              </div>
+            )}
+
             {errorMessage && (
               <div
                 role="alert"
@@ -146,13 +171,19 @@ export default function AdminLoginPage() {
 
               {/* Password */}
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <label
                     htmlFor="admin-password"
                     className="block text-xs font-sans font-medium text-[#243748]"
                   >
                     Password
                   </label>
+                  <Link
+                    href="/admin/forgot-password"
+                    className="text-xs font-sans font-medium text-[#0D2C49] hover:text-[#B09C4B] transition-colors"
+                  >
+                    Forgot password?
+                  </Link>
                 </div>
                 <div className="relative">
                   <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[#64717C]">

@@ -23,6 +23,7 @@ import {
   GraduationCap,
   Calendar,
   ArrowRightLeft,
+  ShieldCheck,
 } from "lucide-react";
 import { AdminRole } from "@prisma/client";
 import { SafeAdminUser } from "@/lib/auth/session";
@@ -194,6 +195,15 @@ export const ADMIN_MODULES: NavModuleItem[] = [
     href: "/admin/email",
     icon: Mail,
     roles: [AdminRole.SUPER_ADMIN],
+  },
+  {
+    id: "account",
+    group: "operations",
+    label: "Account Security",
+    shortLabel: "Account",
+    href: "/admin/account",
+    icon: ShieldCheck,
+    roles: [AdminRole.SUPER_ADMIN, AdminRole.EDITOR, AdminRole.INQUIRY_MANAGER],
   },
 ];
 

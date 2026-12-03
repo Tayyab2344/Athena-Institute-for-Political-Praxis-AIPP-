@@ -189,6 +189,8 @@ model AdminUser {
   updatedAt           DateTime    @updatedAt
 
   sessions             AdminSession[]
+  securityTokens       AdminSecurityToken[]
+  securityAuditLogs    AdminAuditLog[]
   assignedInquiries    ContactInquiry[]     @relation("AssignedInquiries")
   inquiryNotes         InquiryNote[]
   inquiryActivities    InquiryActivity[]
@@ -218,6 +220,43 @@ model AdminSession {
   @@index([tokenHash])
   @@index([adminUserId])
   @@index([expiresAt])
+}
+
+enum AdminSecurityTokenType {
+  PASSWORD_RESET
+  EMAIL_CHANGE
+}
+
+model AdminSecurityToken {
+  id                String                 @id @default(cuid())
+  adminUserId       String
+  adminUser         AdminUser              @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  type              AdminSecurityTokenType
+  tokenHash         String                 @unique
+  pendingEmail      String?
+  expiresAt         DateTime               @db.Timestamptz(3)
+  usedAt            DateTime?              @db.Timestamptz(3)
+  revokedAt         DateTime?              @db.Timestamptz(3)
+  requestedByIpHash String?
+  createdAt         DateTime               @default(now()) @db.Timestamptz(3)
+
+  @@index([adminUserId, type])
+  @@index([expiresAt])
+  @@index([pendingEmail])
+}
+
+model AdminAuditLog {
+  id          String     @id @default(cuid())
+  adminUserId String?
+  adminUser   AdminUser? @relation(fields: [adminUserId], references: [id], onDelete: SetNull)
+  action      String
+  ipHash      String?
+  userAgent   String?
+  metadata    Json?
+  createdAt   DateTime   @default(now()) @db.Timestamptz(3)
+
+  @@index([adminUserId, createdAt])
+  @@index([action, createdAt])
 }
 
 model RateLimitRecord {
