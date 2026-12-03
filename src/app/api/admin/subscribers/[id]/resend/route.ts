@@ -5,6 +5,7 @@ import { validateRequestOrigin } from "@/lib/auth/csrf";
 import { SubscriberStatus, SubscriptionTokenType } from "@prisma/client";
 import { isWithinCooldown, RESEND_COOLDOWN_SECONDS } from "@/lib/newsletter/tokens";
 import { createAndEnqueueVerification } from "@/lib/newsletter/verification-service";
+import { scheduleOutboxDispatchAfterResponse } from "@/lib/email/email-worker";
 
 const NO_CACHE_HEADERS = {
   "Cache-Control": "private, no-store, no-cache, must-revalidate",
@@ -100,6 +101,8 @@ export async function POST(
       },
     });
   });
+
+  scheduleOutboxDispatchAfterResponse("admin-subscriber-resend");
 
   return NextResponse.json(
     {

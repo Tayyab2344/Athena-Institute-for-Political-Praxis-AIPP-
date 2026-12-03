@@ -3,6 +3,7 @@ import { validateRequestOrigin } from "@/lib/auth/csrf";
 import { checkRateLimit, getClientIp } from "@/lib/auth/rate-limiter";
 import { newsletterResendSchema } from "@/lib/validations/newsletter";
 import { resendVerificationEmail } from "@/lib/newsletter/verification-service";
+import { scheduleOutboxDispatchAfterResponse } from "@/lib/email/email-worker";
 
 const NO_CACHE_HEADERS = {
   "Cache-Control": "no-store, no-cache, must-revalidate, proxy-revalidate",
@@ -81,6 +82,8 @@ export async function POST(request: Request) {
     ip: clientIp,
     userAgent,
   });
+
+  scheduleOutboxDispatchAfterResponse("newsletter-resend");
 
   return NextResponse.json(result, {
     status: 200,

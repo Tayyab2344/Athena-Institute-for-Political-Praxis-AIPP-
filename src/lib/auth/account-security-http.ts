@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { checkRateLimit, getClientIp, hashClientIdentifier, type RateLimitResult } from "@/lib/auth/rate-limiter";
 import { redactSecretsInText } from "@/lib/config/env";
+import { scheduleOutboxDispatchAfterResponse } from "@/lib/email/email-worker";
 import type { SecurityOperationResult } from "./account-security";
 import { clearSessionCookie } from "./session";
 
@@ -107,6 +108,10 @@ export function buildSecurityResultResponse(
 
   if (result.success && options.clearCookieOnSuccess) {
     clearSessionCookie(response);
+  }
+
+  if (result.success) {
+    scheduleOutboxDispatchAfterResponse(`admin-security:${result.code || "ok"}`);
   }
 
   return response;

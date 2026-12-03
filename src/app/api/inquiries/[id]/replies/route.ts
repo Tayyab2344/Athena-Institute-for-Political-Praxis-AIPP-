@@ -5,6 +5,7 @@ import { requireAdminAuth } from "@/lib/auth/permissions";
 import { validateRequestOrigin } from "@/lib/auth/csrf";
 import { adminInquiryReplySchema } from "@/lib/validations/contact";
 import { enqueueEmail } from "@/lib/email/enqueue-service";
+import { scheduleOutboxDispatchAfterResponse } from "@/lib/email/email-worker";
 import {
   isInquiryRepliesEnabled,
   renderInquiryReplyEmail,
@@ -528,6 +529,8 @@ export async function POST(
         { status: 200, headers: NO_CACHE_HEADERS }
       );
     }
+
+    scheduleOutboxDispatchAfterResponse("inquiry-reply");
 
     return NextResponse.json(
       { success: true, reply: replyResult.reply },

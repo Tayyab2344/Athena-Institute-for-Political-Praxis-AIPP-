@@ -1,7 +1,8 @@
 import crypto from "crypto";
+import { after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { EmailStatus, EmailOutbox } from "@prisma/client";
-import { createSmtpTransport, getSmtpConfig } from "./smtp-config";
+import { createSmtpTransport, getSmtpConfig, validateSmtpConfig } from "./smtp-config";
 import { isRehearsalEnvironment } from "@/lib/seo/siteUrl";
 import type { Transporter } from "nodemailer";
 
@@ -1158,4 +1159,36 @@ export async function processEmailOutboxBatch(
     durationMs: Date.now() - startTime,
     workerId,
   };
+}
+
+/**
+ * Schedules a non-blocking post-response outbox dispatch via Next.js `after()`
+ * so inquiry, reply, newsletter verification, and admin security emails send
+ * immediately after the response without external cron setup.
+ * Safely no-ops outside Next.js request scope (e.g. standalone test scripts)
+ * or when SMTP credentials are incomplete.
+ */
+export function scheduleOutboxDispatchAfterResponse(contextLabel = "request"): void {
+  try {
+    after(async () => {
+      try {
+        const smtpCheck = validateSmtpConfig(getSmtpConfig());
+        if (!smtpCheck.valid) {
+          return;
+        }
+        await processEmailOutboxBatch({
+          batchSize: 5,
+          maxExecutionSeconds: 12,
+          sendTimeoutMs: 4000,
+        });
+      } catch (err) {
+        console.warn(
+          `[Email Outbox after() Dispatch Warning] (${contextLabel}):`,
+          sanitizeErrorMessage(err)
+        );
+      }
+    });
+  } catch {
+    // Expected when invoked outside Next.js request lifecycle (e.g. CLI/unit test runners).
+  }
 }

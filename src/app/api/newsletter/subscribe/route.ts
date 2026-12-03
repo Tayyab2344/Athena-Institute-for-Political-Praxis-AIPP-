@@ -7,6 +7,7 @@ import { getCanonicalConsent } from "@/lib/newsletter/consent";
 import { SubscriberStatus, SubscriptionTokenType } from "@prisma/client";
 import { createAndEnqueueVerification } from "@/lib/newsletter/verification-service";
 import { isWithinCooldown, RESEND_COOLDOWN_SECONDS } from "@/lib/newsletter/tokens";
+import { scheduleOutboxDispatchAfterResponse } from "@/lib/email/email-worker";
 
 const NO_CACHE_HEADERS = {
   "Cache-Control": "private, no-store, no-cache, must-revalidate",
@@ -77,6 +78,8 @@ export async function POST(request: Request) {
   const { email, source, hp_organization, hp_website } = parseResult.data;
 
   if (hp_organization || hp_website) {
+    scheduleOutboxDispatchAfterResponse("newsletter-subscribe");
+
     return NextResponse.json(GENERIC_SUCCESS_RESPONSE, {
       status: 200,
       headers: NO_CACHE_HEADERS,
@@ -288,6 +291,8 @@ export async function POST(request: Request) {
         timeout: 10000,
       }
     );
+
+    scheduleOutboxDispatchAfterResponse("newsletter-subscribe");
 
     return NextResponse.json(GENERIC_SUCCESS_RESPONSE, {
       status: 200,

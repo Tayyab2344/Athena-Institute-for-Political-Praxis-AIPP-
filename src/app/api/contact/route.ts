@@ -6,6 +6,7 @@ import { validateRequestOrigin } from "@/lib/auth/csrf";
 import { getClientIp, checkRateLimit } from "@/lib/auth/rate-limiter";
 import { InquiryStatus, InquiryPriority } from "@prisma/client";
 import { handleInquiryCreatedEmails, isInquiryEmailEnabled } from "@/lib/email/inquiry-emails";
+import { scheduleOutboxDispatchAfterResponse } from "@/lib/email/email-worker";
 import { getRolloutCutoffTimestamp } from "@/lib/email/reconciliation-service";
 
 export async function POST(request: Request) {
@@ -215,6 +216,10 @@ export async function POST(request: Request) {
         },
         { status: 200 }
       );
+    }
+
+    if (!isBotSpam) {
+      scheduleOutboxDispatchAfterResponse("contact");
     }
 
     return NextResponse.json(
