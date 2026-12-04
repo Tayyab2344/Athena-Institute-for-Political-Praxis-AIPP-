@@ -376,6 +376,24 @@ export default function AdminEventForm({
       addClientError("endDateTime", "Schedule", liveTimezonePreview.error);
     }
 
+    if (regDeadlineInput && startInput && isValidIanaTimeZone(timezone)) {
+      try {
+        const regCandidate = dstOffsetOverride ? `${regDeadlineInput}:00${dstOffsetOverride}` : `${regDeadlineInput}:00`;
+        const startCandidate = dstOffsetOverride ? `${startInput}:00${dstOffsetOverride}` : `${startInput}:00`;
+        const regUtc = parseEventDateTime(regCandidate, timezone);
+        const startUtc = parseEventDateTime(startCandidate, timezone);
+        if (regUtc.getTime() > startUtc.getTime()) {
+          addClientError(
+            "registrationDeadline",
+            "Registration Deadline",
+            "Registration deadline must be on or before the event start date/time."
+          );
+        }
+      } catch {
+        // Caught by server validation if malformed
+      }
+    }
+
     const trimmedVirtualUrl = virtualMeetingUrl.trim();
     if (trimmedVirtualUrl && !isValidHttpUrl(trimmedVirtualUrl)) {
       addClientError(
@@ -1037,8 +1055,12 @@ export default function AdminEventForm({
                   getFieldError("registrationDeadline") ? "border-rose-400 bg-rose-50/30 focus:border-rose-500" : "border-[#D9DEE2] focus:border-[#B09C4B]"
                 }`}
               />
-              {getFieldError("registrationDeadline") && (
+              {getFieldError("registrationDeadline") ? (
                 <p className="mt-1 text-xs text-rose-600 font-medium">{getFieldError("registrationDeadline")}</p>
+              ) : (
+                <p className="mt-1 text-[10px] text-[#64717C]">
+                  Optional. Must be on or before the event start date/time.
+                </p>
               )}
             </div>
 

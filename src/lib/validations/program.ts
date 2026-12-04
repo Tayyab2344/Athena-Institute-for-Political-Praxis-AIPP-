@@ -115,10 +115,10 @@ export const eventCreateSchema = z
 
       if (data.registrationDeadline && typeof data.registrationDeadline === "string" && data.registrationDeadline.trim()) {
         const regDeadlineUtc = parseEventDateTime(data.registrationDeadline, data.timezone);
-        if (regDeadlineUtc.getTime() > endsAtUtc.getTime()) {
+        if (regDeadlineUtc.getTime() > startsAtUtc.getTime()) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: "Registration deadline cannot be after event end date/time",
+            message: "Registration deadline must be on or before the event start date/time",
             path: ["registrationDeadline"]
           });
         }

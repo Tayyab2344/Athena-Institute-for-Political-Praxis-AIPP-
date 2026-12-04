@@ -524,8 +524,8 @@ export async function createEvent(input: EventCreateInput) {
     let regDeadlineUtc: Date | null = null;
     if (input.registrationDeadline) {
       regDeadlineUtc = parseEventDateTime(input.registrationDeadline, input.timezone);
-      if (regDeadlineUtc.getTime() > endsAtUtc.getTime()) {
-        throw new ProgramError("Registration deadline cannot be after event end date/time", 400);
+      if (regDeadlineUtc.getTime() > startsAtUtc.getTime()) {
+        throw new ProgramError("Registration deadline must be on or before the event start date/time", 400);
       }
     }
 
@@ -628,8 +628,8 @@ export async function updateEvent(id: string, input: EventUpdateInput) {
     if (input.registrationDeadline !== undefined) {
       if (input.registrationDeadline) {
         regDeadlineUtc = parseEventDateTime(input.registrationDeadline, timezone);
-        if (regDeadlineUtc.getTime() > endsAtUtc.getTime()) {
-          throw new ProgramError("Registration deadline cannot be after event end date/time", 400);
+        if (regDeadlineUtc.getTime() > startsAtUtc.getTime()) {
+          throw new ProgramError("Registration deadline must be on or before the event start date/time", 400);
         }
       } else {
         regDeadlineUtc = null;
