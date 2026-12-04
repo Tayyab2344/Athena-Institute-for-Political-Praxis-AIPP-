@@ -3,14 +3,13 @@
 import { ArrowUpRight } from "lucide-react";
 import Container from "@/components/ui/Container";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import { buttonStyles } from "@/components/ui/Button";
+import DiplomaticConstellation from "@/components/ui/DiplomaticConstellation";
 
 /* ─────────────────────────────────────────────────────────────
    Section 6: Closing CTA
-   - High-impact, minimal closing section inviting engagement
-   - One impactful heading (44-56px desktop, 34-40px mobile)
-   - One short description (18-20px)
-   - One primary CTA opening the contact modal
-   - Anchors for #get-involved and #contact
+   - Atmospheric diplomatic canvas with subtle meridian constellation
+   - Unified gold pill CTA opening ContactModal
    ───────────────────────────────────────────────────────────── */
 
 interface ClosingCtaSectionProps {
@@ -21,21 +20,30 @@ export default function ClosingCtaSection({ onOpenContact }: ClosingCtaSectionPr
   return (
     <section
       id="contact"
-      className="relative w-full bg-[#0D2C49] text-white py-20 sm:py-28 lg:py-32 overflow-hidden"
+      className="relative w-full bg-gradient-to-br from-[#0D2C49] via-[#0B253E] to-[#081D2E] text-white py-20 sm:py-28 lg:py-32 overflow-hidden"
       aria-label="Engage With AIPP"
     >
       {/* Anchor target for #get-involved */}
       <div id="get-involved" className="scroll-mt-28" />
 
-      <Container wide>
+      <div
+        aria-hidden="true"
+        className="aipp-meridian-grid-dark pointer-events-none absolute inset-0 opacity-60"
+      />
+      <DiplomaticConstellation
+        variant="dark"
+        className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[560px] h-[560px] opacity-35"
+      />
+
+      <Container wide className="relative z-10">
         <ScrollReveal variant="fade-up" className="max-w-3xl mx-auto text-center space-y-6 sm:space-y-8">
           
           {/* Subtle Institutional Marker */}
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/20 bg-white/5 text-xs uppercase tracking-widest text-[#B09C4B] font-semibold">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-white/20 bg-white/5 text-xs uppercase tracking-widest text-[#B09C4B] font-semibold backdrop-blur-xs">
             Institutional Engagement
           </div>
 
-          {/* Impactful Heading: 44-56px Desktop, 34-40px Mobile */}
+          {/* Impactful Heading */}
           <h2
             className="text-3xl sm:text-4xl lg:text-[3.25rem] font-normal leading-[1.12] tracking-tight text-white text-balance"
             style={{ fontFamily: "var(--font-serif)" }}
@@ -43,7 +51,7 @@ export default function ClosingCtaSection({ onOpenContact }: ClosingCtaSectionPr
             Advance the future of international statecraft.
           </h2>
 
-          {/* Short Description: 18-20px */}
+          {/* Short Description */}
           <p
             className="text-lg sm:text-xl leading-relaxed text-white/80 font-normal max-w-2xl mx-auto"
             style={{ fontFamily: "var(--font-sans)" }}
@@ -51,12 +59,12 @@ export default function ClosingCtaSection({ onOpenContact }: ClosingCtaSectionPr
             Partner with AIPP to support groundbreaking policy research, participate in executive diplomatic simulations, or collaborate on multilateral peace initiatives.
           </p>
 
-          {/* Simple, Confident CTA Action */}
+          {/* Unified CTA Action */}
           <div className="pt-4 flex flex-wrap items-center justify-center gap-4 sm:gap-6">
             <button
               type="button"
               onClick={() => onOpenContact("General Inquiry")}
-              className="group inline-flex items-center justify-center gap-2 rounded-full bg-[#B09C4B] px-8 py-4 text-base font-semibold text-[#081D2E] shadow-sm transition-all duration-200 hover:bg-white hover:text-[#081D2E] active:scale-[0.99] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white"
+              className={buttonStyles({ variant: "gold", size: "lg" })}
               style={{ fontFamily: "var(--font-sans)" }}
             >
               <span>Connect With AIPP</span>

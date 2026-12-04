@@ -3,9 +3,9 @@
 import { useEffect, useState } from "react";
 
 const INTRO_STORAGE_KEY = "aipp_intro_seen";
-const STAGE_ACTIVE_MS = 80;
-const STAGE_EXIT_MS = 1750;
-const STAGE_DONE_MS = 2250;
+const STAGE_ACTIVE_MS = 40;
+const STAGE_EXIT_MS = 950;
+const STAGE_DONE_MS = 1350;
 
 const AMBIENT_MOTES = [
   { left: "18%", top: "28%", delay: "0s", size: "h-1 w-1" },
@@ -25,7 +25,7 @@ export default function InitialLoader() {
       html.classList.remove("aipp-intro-boot");
     };
 
-    if (window.location.pathname.startsWith("/admin")) {
+    if (window.location.pathname !== "/") {
       clearBootClass();
       return;
     }

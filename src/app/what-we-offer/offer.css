@@ -749,16 +749,18 @@
 
 .strategy-node-pulse {
   animation: pulseNode 3s infinite ease-in-out;
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 @keyframes pulseNode {
   0%, 100% {
-    r: 6;
+    transform: scale(1);
     opacity: 0.9;
   }
   50% {
-    r: 9;
-    opacity: 0.4;
+    transform: scale(1.45);
+    opacity: 0.35;
   }
 }
 
@@ -807,19 +809,21 @@
 
 .offer-mega-pillar:hover .mega-motif-voice circle {
   animation: voicePulse 1.8s infinite ease-out;
+  transform-box: fill-box;
+  transform-origin: center;
 }
 
 @keyframes voicePulse {
   0% {
-    stroke-opacity: 0.3;
-    r: 8;
+    stroke-opacity: 0.35;
+    transform: scale(0.85);
   }
   50% {
     stroke-opacity: 0.9;
-    r: 14;
+    transform: scale(1.25);
   }
   100% {
-    stroke-opacity: 0.3;
-    r: 20;
+    stroke-opacity: 0.35;
+    transform: scale(1.55);
   }
 }

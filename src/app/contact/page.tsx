@@ -38,9 +38,13 @@ export default function ContactPage() {
       <ContactHero />
 
       <section className="py-16 sm:py-20 lg:py-24 bg-white relative">
-        <Container wide>
+        <div
+          aria-hidden="true"
+          className="aipp-meridian-grid pointer-events-none absolute inset-0 opacity-40"
+        />
+        <Container wide className="relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
-            <ScrollReveal variant="fade-up" className="lg:col-span-5">
+            <ScrollReveal variant="fade-up" className="lg:col-span-5 lg:sticky lg:top-28">
               <ContactInfo />
             </ScrollReveal>
 

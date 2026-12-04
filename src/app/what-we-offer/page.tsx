@@ -9,6 +9,8 @@ import Footer from "@/components/layout/Footer";
 import ContactModal from "@/components/ui/ContactModal";
 import Container from "@/components/ui/Container";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import { buttonStyles } from "@/components/ui/Button";
+import DiplomaticConstellation from "@/components/ui/DiplomaticConstellation";
 
 /* ─────────────────────────────────────────────────────────────
    What We Offer — Redesigned with the Frontend Design Skill
@@ -294,19 +296,19 @@ export default function WhatWeOfferPage() {
                       <div className="pt-4">
                         <Link
                           href={pillar.route}
-                          className="inline-flex items-center gap-2 rounded-full bg-[#0D2C49] px-6 py-3 text-sm sm:text-base font-semibold text-white shadow-xs hover:bg-[#081D2E] transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#B09C4B]"
+                          className={buttonStyles({ variant: "primary", size: "md" })}
                           style={{ fontFamily: "var(--font-sans)" }}
                         >
                           <span>{pillar.ctaText}</span>
-                          <ArrowUpRight className="h-4 w-4 text-[#B09C4B]" />
+                          <ArrowUpRight className="h-4 w-4 text-[#B09C4B] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                         </Link>
                       </div>
                     </div>
 
                     {/* Image Column (5 cols) */}
                     <div className={`lg:col-span-5 ${!isEven ? "lg:order-1" : ""}`}>
-                      <div className="relative overflow-hidden rounded-xs border border-[#D9DEE2] bg-[#F7F7F7] p-2 shadow-xs">
-                        <div className="relative aspect-[4/3] sm:aspect-[16/11] w-full overflow-hidden bg-[#0D2C49]">
+                      <div className="relative overflow-hidden rounded-2xl border border-[#D9DEE2] bg-[#F7F7F7] p-2 shadow-sm">
+                        <div className="relative aspect-[4/3] sm:aspect-[16/11] w-full overflow-hidden rounded-xl bg-[#0D2C49]">
                           <Image
                             src={pillar.image}
                             alt={pillar.imageAlt}
@@ -430,12 +432,20 @@ export default function WhatWeOfferPage() {
 
       {/* ═══ SECTION 4: CLOSING CTA ═══ */}
       <section
-        className="relative w-full bg-[#0D2C49] text-white py-14 sm:py-18 lg:py-20 overflow-hidden"
+        className="relative w-full bg-gradient-to-br from-[#0D2C49] to-[#081D2E] text-white py-16 sm:py-20 lg:py-24 overflow-hidden"
         aria-label="Engage With AIPP Offerings"
       >
-        <Container wide>
+        <div
+          aria-hidden="true"
+          className="aipp-meridian-grid-dark pointer-events-none absolute inset-0 opacity-50"
+        />
+        <DiplomaticConstellation
+          variant="dark"
+          className="pointer-events-none absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[520px] h-[520px] opacity-30"
+        />
+        <Container wide className="relative z-10">
           <div className="max-w-3xl mx-auto text-center space-y-5 sm:space-y-6">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-white/20 bg-white/5 text-xs uppercase tracking-widest text-[#B09C4B] font-semibold">
+            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full border border-white/20 bg-white/5 text-xs uppercase tracking-widest text-[#B09C4B] font-semibold backdrop-blur-xs">
               Institutional Partnership
             </div>
 
@@ -457,16 +467,16 @@ export default function WhatWeOfferPage() {
               <button
                 type="button"
                 onClick={() => handleOpenContact("Institutional Collaboration")}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-[#B09C4B] px-8 py-4 text-base font-semibold text-[#081D2E] shadow-xs transition-all duration-200 hover:bg-white hover:text-[#081D2E] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white"
+                className={buttonStyles({ variant: "gold", size: "lg" })}
                 style={{ fontFamily: "var(--font-sans)" }}
               >
                 <span>Start a Conversation</span>
-                <ArrowUpRight className="h-4 w-4" />
+                <ArrowUpRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </button>
 
               <Link
                 href="/about"
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/30 bg-transparent px-8 py-4 text-base font-semibold text-white transition-all duration-200 hover:border-white hover:bg-white/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-white"
+                className={buttonStyles({ variant: "outlineLight", size: "lg" })}
                 style={{ fontFamily: "var(--font-sans)" }}
               >
                 <span>About AIPP</span>

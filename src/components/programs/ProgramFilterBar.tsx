@@ -62,7 +62,7 @@ export default function ProgramFilterBar({ availableCategories = [] }: ProgramFi
           <button
             type="button"
             onClick={() => updateFilters({ category: "ALL" })}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-sans font-medium whitespace-nowrap transition-colors cursor-pointer ${
+            className={`min-h-[44px] sm:min-h-9 px-4 py-1.5 rounded-full text-xs font-sans font-medium whitespace-nowrap transition-colors cursor-pointer ${
               currentCategory === "ALL"
                 ? "bg-[#0D2C49] text-white shadow-xs"
                 : "bg-white text-[#243748] border border-[#D9DEE2] hover:bg-[#D9DEE2]/60"
@@ -78,7 +78,7 @@ export default function ProgramFilterBar({ availableCategories = [] }: ProgramFi
                 key={cat}
                 type="button"
                 onClick={() => updateFilters({ category: cat })}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-sans font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                className={`min-h-[44px] sm:min-h-9 px-4 py-1.5 rounded-full text-xs font-sans font-medium whitespace-nowrap transition-colors cursor-pointer ${
                   isActive
                     ? "bg-[#0D2C49] text-white shadow-xs"
                     : "bg-white text-[#243748] border border-[#D9DEE2] hover:bg-[#D9DEE2]/60"
@@ -97,7 +97,7 @@ export default function ProgramFilterBar({ availableCategories = [] }: ProgramFi
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search programs..."
-            className="w-full pl-9 pr-8 py-1.5 text-xs font-sans bg-white border border-[#D9DEE2] rounded-full focus:outline-hidden focus:border-[#B09C4B] transition-colors"
+            className="w-full min-h-[44px] sm:min-h-10 pl-9 pr-8 py-2 text-xs font-sans bg-white border border-[#D9DEE2] rounded-full focus:outline-hidden focus:border-[#B09C4B] transition-colors"
           />
           {searchInput && (
             <button

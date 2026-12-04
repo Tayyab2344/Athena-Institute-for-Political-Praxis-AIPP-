@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Playfair_Display, Plus_Jakarta_Sans, Cormorant_Garamond, Manrope } from "next/font/google";
+import { Cormorant_Garamond, Manrope } from "next/font/google";
 import "./globals.css";
 import PageTransition from "@/components/ui/PageTransition";
 import InitialLoader from "@/components/ui/InitialLoader";
@@ -7,18 +7,6 @@ import PublicAssistantLoader from "@/components/ai/PublicAssistantLoader";
 import JsonLd from "@/components/seo/JsonLd";
 import { buildOrganizationSchema, buildWebSiteSchema } from "@/lib/seo/jsonLd";
 import { getCanonicalUrl, getSiteUrl } from "@/lib/seo/siteUrl";
-
-const playfair = Playfair_Display({
-  subsets: ["latin"],
-  variable: "--font-serif",
-  display: "swap",
-});
-
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin"],
-  variable: "--font-sans",
-  display: "swap",
-});
 
 const cormorant = Cormorant_Garamond({
   subsets: ["latin"],
@@ -112,13 +100,13 @@ export default function RootLayout({
   const webSiteSchema = buildWebSiteSchema();
 
   const introBootScript =
-    "(function(){try{var p=location.pathname||'';if(p.indexOf('/admin')===0)return;if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;if(sessionStorage.getItem('aipp_intro_seen')==='1')return;document.documentElement.classList.add('aipp-intro-boot');setTimeout(function(){document.documentElement.classList.remove('aipp-intro-boot');},4000);}catch(e){}})();";
+    "(function(){try{var p=location.pathname||'';if(p!=='/')return;if(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches)return;if(sessionStorage.getItem('aipp_intro_seen')==='1')return;document.documentElement.classList.add('aipp-intro-boot');setTimeout(function(){document.documentElement.classList.remove('aipp-intro-boot');},2200);}catch(e){}})();";
 
   return (
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${playfair.variable} ${jakarta.variable} ${cormorant.variable} ${manrope.variable} scroll-smooth`}
+      className={`${cormorant.variable} ${manrope.variable} scroll-smooth`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: introBootScript }} />

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight, BookOpen, FileText } from "lucide-react";
 import Container from "@/components/ui/Container";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import { buttonStyles } from "@/components/ui/Button";
 
 /* ─────────────────────────────────────────────────────────────
    Section 5: Research and Perspectives
@@ -66,7 +67,7 @@ export default function ResearchPerspectivesSection() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-stretch">
           
           {/* Prominent Featured Research Study (7 cols) */}
-          <ScrollReveal variant="fade-up" delay={50} className="lg:col-span-7 flex flex-col justify-between bg-white border border-[#D9DEE2] p-8 sm:p-10 lg:p-12 shadow-sm rounded-xs">
+          <ScrollReveal variant="fade-up" delay={50} className="lg:col-span-7 group flex flex-col justify-between bg-white border border-[#D9DEE2] p-8 sm:p-10 lg:p-12 shadow-sm rounded-2xl aipp-card-lift">
             <div className="space-y-6">
               <div className="flex items-center justify-between gap-4 border-b border-[#D9DEE2] pb-4">
                 <span
@@ -117,7 +118,7 @@ export default function ResearchPerspectivesSection() {
             <div className="pt-8">
               <Link
                 href="/research"
-                className="group inline-flex items-center gap-2 rounded-full bg-[#0D2C49] px-6 py-3 text-sm sm:text-base font-semibold text-white shadow-xs hover:bg-[#081D2E] transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#B09C4B]"
+                className={buttonStyles({ variant: "primary", size: "md" })}
                 style={{ fontFamily: "var(--font-sans)" }}
               >
                 <span>Read Full Research Paper</span>
@@ -130,7 +131,7 @@ export default function ResearchPerspectivesSection() {
           <ScrollReveal variant="fade-up" delay={140} className="lg:col-span-5 flex flex-col justify-between gap-6 sm:gap-8">
             
             {/* Supporting Item 1: Policy Brief */}
-            <div className="bg-white border border-[#D9DEE2] p-6 sm:p-8 rounded-xs shadow-xs flex-1 flex flex-col justify-between">
+            <div className="group bg-white border border-[#D9DEE2] p-6 sm:p-8 rounded-2xl shadow-xs flex-1 flex flex-col justify-between aipp-card-lift">
               <div>
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#0D2C49] mb-3">
                   <BookOpen className="h-3.5 w-3.5 text-[#B09C4B]" />
@@ -138,7 +139,7 @@ export default function ResearchPerspectivesSection() {
                 </div>
 
                 <h4
-                  className="text-xl sm:text-[1.375rem] font-normal text-[#0D2C49] leading-snug mb-3"
+                  className="text-xl sm:text-[1.375rem] font-normal text-[#0D2C49] leading-snug mb-3 group-hover:text-[#B09C4B] transition-colors"
                   style={{ fontFamily: "var(--font-serif)" }}
                 >
                   Reframing AI Governance: Female Leadership in Emerging Technology Diplomacy
@@ -152,22 +153,22 @@ export default function ResearchPerspectivesSection() {
                 </p>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[#D9DEE2] pt-3">
+              <div className="flex items-center justify-between gap-3 border-t border-[#D9DEE2] pt-4">
                 <span className="text-xs text-[#64717C] font-medium">
                   Technology &amp; Emerging Diplomacy Brief
                 </span>
                 <Link
                   href="/research"
-                  className="text-xs font-semibold text-[#0D2C49] hover:text-[#B09C4B] transition-colors inline-flex items-center gap-1"
+                  className={buttonStyles({ variant: "outline", size: "sm" })}
                 >
                   <span>Read</span>
-                  <ArrowUpRight className="h-3 w-3" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#B09C4B] group-hover:text-white transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </Link>
               </div>
             </div>
 
             {/* Supporting Item 2: Institutional Perspective */}
-            <div className="bg-white border border-[#D9DEE2] p-6 sm:p-8 rounded-xs shadow-xs flex-1 flex flex-col justify-between">
+            <div className="group bg-white border border-[#D9DEE2] p-6 sm:p-8 rounded-2xl shadow-xs flex-1 flex flex-col justify-between aipp-card-lift">
               <div>
                 <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#0D2C49] mb-3">
                   <span className="h-1.5 w-1.5 rounded-full bg-[#B09C4B]" />
@@ -175,7 +176,7 @@ export default function ResearchPerspectivesSection() {
                 </div>
 
                 <h4
-                  className="text-xl sm:text-[1.375rem] font-normal text-[#0D2C49] leading-snug mb-3"
+                  className="text-xl sm:text-[1.375rem] font-normal text-[#0D2C49] leading-snug mb-3 group-hover:text-[#B09C4B] transition-colors"
                   style={{ fontFamily: "var(--font-serif)" }}
                 >
                   Beyond Tokenism: Why Strategic Multilateralism Requires Female Chief Negotiators
@@ -189,16 +190,16 @@ export default function ResearchPerspectivesSection() {
                 </p>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[#D9DEE2] pt-3">
+              <div className="flex items-center justify-between gap-3 border-t border-[#D9DEE2] pt-4">
                 <span className="text-xs text-[#64717C] font-medium">
                   Diplomatic Negotiations Commentary
                 </span>
                 <Link
-                  href="/research"
-                  className="text-xs font-semibold text-[#0D2C49] hover:text-[#B09C4B] transition-colors inline-flex items-center gap-1"
+                  href="/perspectives"
+                  className={buttonStyles({ variant: "outline", size: "sm" })}
                 >
                   <span>Read</span>
-                  <ArrowUpRight className="h-3 w-3" />
+                  <ArrowUpRight className="h-3.5 w-3.5 text-[#B09C4B] group-hover:text-white transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                 </Link>
               </div>
             </div>

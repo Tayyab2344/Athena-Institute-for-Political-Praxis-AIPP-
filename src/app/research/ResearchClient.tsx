@@ -8,6 +8,7 @@ import Footer from "@/components/layout/Footer";
 import ContactModal from "@/components/ui/ContactModal";
 import Container from "@/components/ui/Container";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import { buttonStyles } from "@/components/ui/Button";
 import { Publication } from "@/types";
 import {
   Search,
@@ -514,7 +515,7 @@ export default function ResearchClient() {
                       setSelectedType(tab.value);
                       setPage(1);
                     }}
-                    className={`px-5 py-2.5 rounded-full text-xs font-semibold transition-all duration-200 whitespace-nowrap min-h-[40px] cursor-pointer ${
+                    className={`px-5 py-2.5 rounded-full text-xs font-semibold transition-all duration-200 whitespace-nowrap min-h-[44px] sm:min-h-[40px] cursor-pointer ${
                       isActive
                         ? "bg-[#0D2C49] text-white shadow-xs"
                         : "bg-[#F7F7F7] text-[#243748] border border-[#D9DEE2] hover:border-[#0D2C49] hover:bg-white"
@@ -835,11 +836,11 @@ export default function ResearchClient() {
 
                         <Link
                           href={`/research/${targetSlug}`}
-                          className="inline-flex items-center justify-center gap-1.5 rounded-full bg-[#0D2C49] px-4 py-2 text-xs font-semibold text-white shadow-xs transition-all duration-200 group-hover:bg-[#081D2E] group-hover:gap-2.5"
+                          className={buttonStyles({ variant: "primary", size: "sm" })}
                           style={{ fontFamily: "var(--font-sans)" }}
                         >
                           <span>Read</span>
-                          <ArrowUpRight className="h-3.5 w-3.5 text-[#B09C4B]" />
+                          <ArrowUpRight className="h-3.5 w-3.5 text-[#B09C4B] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
                         </Link>
                       </div>
 
@@ -924,21 +925,21 @@ export default function ResearchClient() {
               AIPP partners with foreign ministries, diplomatic academies, multilateral secretariats, and university research institutes worldwide to evaluate representation, negotiation strategy, and treaty durability.
             </p>
 
-            {/* Restrained Rounded-Full CTAs */}
+            {/* Unified Rounded-Full CTAs */}
             <div className="pt-2 flex flex-wrap items-center justify-center gap-4">
               <button
                 type="button"
                 onClick={() => setIsContactOpen(true)}
-                className="inline-flex items-center justify-center gap-2 rounded-full bg-[#0D2C49] px-7 py-3.5 text-base font-semibold text-white shadow-xs transition-all duration-200 hover:bg-[#081D2E] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#B09C4B] cursor-pointer"
+                className={buttonStyles({ variant: "primary", size: "lg" })}
                 style={{ fontFamily: "var(--font-sans)" }}
               >
                 <span>Initiate Research Collaboration</span>
-                <ArrowUpRight className="h-4 w-4 text-[#B09C4B]" />
+                <ArrowUpRight className="h-4 w-4 text-[#B09C4B] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </button>
 
               <Link
                 href="/what-we-offer"
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-[#D9DEE2] bg-white px-7 py-3.5 text-base font-semibold text-[#081D2E] transition-all duration-200 hover:border-[#0D2C49] hover:bg-[#F7F7F7] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#B09C4B]"
+                className={buttonStyles({ variant: "outline", size: "lg" })}
                 style={{ fontFamily: "var(--font-sans)" }}
               >
                 <span>Explore What We Offer</span>

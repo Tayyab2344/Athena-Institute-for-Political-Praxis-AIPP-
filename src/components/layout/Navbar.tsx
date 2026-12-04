@@ -6,6 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, Menu, X, ChevronDown } from "lucide-react";
 import Container from "@/components/ui/Container";
+import { buttonStyles } from "@/components/ui/Button";
 
 /* ─────────────────────────────────────────────────────────────
    AIPP Institutional Navigation
@@ -149,16 +150,20 @@ export default function Navbar({ onOpenContact }: NavbarProps) {
           {/* Single prominent Inquire CTA button linking directly to Contact Us (/contact) */}
           <Link
             href="/contact"
-            className={`group inline-flex items-center gap-2 rounded-full px-5 py-2 text-[0.9375rem] font-semibold transition-all duration-200 active:scale-[0.98] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#B09C4B] shadow-xs hover:shadow-sm ${
-              pathname === "/contact"
-                ? "bg-[#081D2E] text-white ring-2 ring-[#B09C4B]/60"
-                : "bg-[#0D2C49] text-white hover:bg-[#081D2E]"
-            }`}
+            className={buttonStyles({
+              variant: "primary",
+              size: "sm",
+              className: `px-5 text-[0.9375rem] ${
+                pathname === "/contact"
+                  ? "bg-[#081D2E] ring-2 ring-[#B09C4B]/60"
+                  : ""
+              }`,
+            })}
             style={{ fontFamily: "var(--font-sans)" }}
             aria-label="Inquire with AIPP - Contact Page"
           >
             <span>Inquire</span>
-            <ArrowUpRight className="h-4 w-4 text-white transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+            <ArrowUpRight className="h-4 w-4 text-[#B09C4B] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
           </Link>
         </div>
 

@@ -30,10 +30,18 @@ export default function Footer({ onOpenContact }: FooterProps) {
   return (
     <footer
       id="footer"
-      className="relative w-full bg-[#06101E] text-white pt-16 sm:pt-20 pb-12 border-t border-white/10"
+      className="relative w-full overflow-hidden bg-gradient-to-b from-[#081D2E] to-[#05111C] text-white pt-16 sm:pt-20 pb-12 border-t border-white/10"
       aria-label="AIPP Institutional Footer"
     >
-      <Container wide>
+      <div
+        aria-hidden="true"
+        className="aipp-meridian-grid-dark pointer-events-none absolute inset-0 opacity-45"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-[#B09C4B]/50 to-transparent"
+      />
+      <Container wide className="relative z-10">
         <div className="pb-12 mb-12 border-b border-white/10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-10 items-center">
             <div className="lg:col-span-6 space-y-2">
@@ -171,11 +179,11 @@ export default function Footer({ onOpenContact }: FooterProps) {
             <button
               type="button"
               onClick={scrollToTop}
-              className="inline-flex items-center gap-1.5 text-white/70 hover:text-white transition-colors"
+              className="group inline-flex min-h-[44px] items-center gap-2 rounded-full border border-white/15 bg-white/5 px-4 py-1.5 text-white/80 hover:border-[#B09C4B]/60 hover:bg-white/10 hover:text-white transition-all duration-200 cursor-pointer"
               aria-label="Back to top"
             >
               <span>Back to Top</span>
-              <ArrowUp className="h-3.5 w-3.5 text-[#B09C4B]" />
+              <ArrowUp className="h-3.5 w-3.5 text-[#B09C4B] transition-transform duration-200 group-hover:-translate-y-0.5" />
             </button>
           </div>
         </div>

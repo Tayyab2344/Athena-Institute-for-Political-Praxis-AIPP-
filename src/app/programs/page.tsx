@@ -3,6 +3,7 @@ import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Container from "@/components/ui/Container";
+import { buttonStyles } from "@/components/ui/Button";
 import JsonLd from "@/components/seo/JsonLd";
 import { constructMetadata } from "@/lib/seo/metadata";
 import { buildWebPageSchema, buildBreadcrumbSchema } from "@/lib/seo/jsonLd";
@@ -36,21 +37,31 @@ export default async function PublicProgramsPage({ searchParams }: ProgramsPageP
   const categoryFilter = resolvedParams.category?.trim() || undefined;
   const searchQuery = resolvedParams.search?.trim() || undefined;
 
-  const [programsData, rawCategories] = await Promise.all([
-    listPublicPrograms({
-      page: currentPage,
-      limit: 9,
-      category: categoryFilter,
-      search: searchQuery
-    }),
-    prisma.program.findMany({
-      where: {
-        status: "PUBLISHED"
-      },
-      select: { category: true },
-      distinct: ["category"]
-    })
-  ]);
+  let programsData: Awaited<ReturnType<typeof listPublicPrograms>> = {
+    items: [],
+    pagination: { page: currentPage, limit: 9, total: 0, totalPages: 0 }
+  };
+  let rawCategories: Array<{ category: string }> = [];
+
+  try {
+    [programsData, rawCategories] = await Promise.all([
+      listPublicPrograms({
+        page: currentPage,
+        limit: 9,
+        category: categoryFilter,
+        search: searchQuery
+      }),
+      prisma.program.findMany({
+        where: {
+          status: "PUBLISHED"
+        },
+        select: { category: true },
+        distinct: ["category"]
+      })
+    ]);
+  } catch (err) {
+    console.error("[programs] Unable to load public programs:", err);
+  }
 
   const availableCategories = rawCategories.map((c) => c.category).filter(Boolean);
   const { items, pagination } = programsData;
@@ -132,7 +143,7 @@ export default async function PublicProgramsPage({ searchParams }: ProgramsPageP
               <div className="pt-2">
                 <Link
                   href="/programs"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-sans font-semibold uppercase tracking-wider bg-[#0D2C49] text-white hover:bg-[#B09C4B] transition-colors"
+                  className={buttonStyles({ variant: "primary", size: "md" })}
                 >
                   Reset Filter Parameters
                 </Link>
@@ -193,10 +204,10 @@ export default async function PublicProgramsPage({ searchParams }: ProgramsPageP
             <div className="pt-2">
               <Link
                 href="/contact?pathway=Strategic%20Programs%20Partnership"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs font-sans font-semibold uppercase tracking-wider bg-[#0D2C49] text-white hover:bg-[#B09C4B] hover:text-[#081D2E] transition-all duration-300 shadow-md"
+                className={buttonStyles({ variant: "primary", size: "lg" })}
               >
-                Inquire Regarding Cohort Partnerships
-                <ArrowUpRight className="w-4 h-4" />
+                <span>Inquire Regarding Cohort Partnerships</span>
+                <ArrowUpRight className="w-4 h-4 text-[#B09C4B] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </Link>
             </div>
           </section>

@@ -10,6 +10,7 @@ import { constructMetadata } from "@/lib/seo/metadata";
 import { buildArticleSchema, buildBreadcrumbSchema } from "@/lib/seo/jsonLd";
 import JsonLd from "@/components/seo/JsonLd";
 import PublicationCitationButton from "@/components/research/PublicationCitationButton";
+import ReadingProgress from "@/components/ui/ReadingProgress";
 
 interface PublicationDetailProps {
   params: Promise<{ slug: string }>;
@@ -190,6 +191,7 @@ export default async function ResearchDetailPage({ params }: PublicationDetailPr
     <main className="min-h-screen bg-background text-foreground flex flex-col font-sans">
       <JsonLd schema={[articleSchema, breadcrumbSchema]} />
       <Navbar />
+      <ReadingProgress />
 
       <section className="pt-36 pb-16 surface-muted border-b border-border">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-12 space-y-6">

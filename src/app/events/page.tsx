@@ -3,6 +3,7 @@ import Link from "next/link";
 import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Container from "@/components/ui/Container";
+import { buttonStyles } from "@/components/ui/Button";
 import JsonLd from "@/components/seo/JsonLd";
 import { constructMetadata } from "@/lib/seo/metadata";
 import { buildWebPageSchema, buildBreadcrumbSchema } from "@/lib/seo/jsonLd";
@@ -43,14 +44,23 @@ export default async function PublicEventsPage({ searchParams }: EventsPageProps
       ? formatFilter
       : undefined;
 
-  const eventsData = await listPublicEvents({
-    page: currentPage,
-    limit: 9,
-    upcoming: isUpcoming ? "true" : undefined,
-    past: isPast ? "true" : undefined,
-    format: validFormat,
-    search: searchQuery
-  });
+  let eventsData: Awaited<ReturnType<typeof listPublicEvents>> = {
+    items: [],
+    pagination: { page: currentPage, limit: 9, total: 0, totalPages: 0 }
+  };
+
+  try {
+    eventsData = await listPublicEvents({
+      page: currentPage,
+      limit: 9,
+      upcoming: isUpcoming ? "true" : undefined,
+      past: isPast ? "true" : undefined,
+      format: validFormat,
+      search: searchQuery
+    });
+  } catch (err) {
+    console.error("[events] Unable to load public events:", err);
+  }
 
   const { items, pagination } = eventsData;
 
@@ -133,7 +143,7 @@ export default async function PublicEventsPage({ searchParams }: EventsPageProps
               <div className="pt-2">
                 <Link
                   href="/events?tab=all"
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-xs font-sans font-semibold uppercase tracking-wider bg-[#0D2C49] text-white hover:bg-[#B09C4B] transition-colors"
+                  className={buttonStyles({ variant: "primary", size: "md" })}
                 >
                   View All Convenings
                 </Link>
@@ -194,10 +204,10 @@ export default async function PublicEventsPage({ searchParams }: EventsPageProps
             <div className="pt-2">
               <Link
                 href="/contact?pathway=Diplomatic%20Convening%20Inquiry"
-                className="inline-flex items-center gap-2 px-6 py-3 rounded-full text-xs font-sans font-semibold uppercase tracking-wider bg-[#0D2C49] text-white hover:bg-[#B09C4B] hover:text-[#081D2E] transition-all duration-300 shadow-md"
+                className={buttonStyles({ variant: "primary", size: "lg" })}
               >
-                Inquire Regarding Diplomatic Convenings
-                <ArrowUpRight className="w-4 h-4" />
+                <span>Inquire Regarding Diplomatic Convenings</span>
+                <ArrowUpRight className="w-4 h-4 text-[#B09C4B] transition-transform duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
               </Link>
             </div>
           </section>

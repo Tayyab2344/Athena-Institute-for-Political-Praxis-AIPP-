@@ -2,6 +2,7 @@
 
 import { ArrowRight, Compass } from "lucide-react";
 import Container from "@/components/ui/Container";
+import { buttonStyles } from "@/components/ui/Button";
 
 interface StrategyConvergenceClosingProps {
   onOpenContact?: () => void;
@@ -49,15 +50,15 @@ export default function StrategyConvergenceClosing({
             <button
               type="button"
               onClick={onOpenContact}
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-full bg-[var(--hero-navy)] text-white text-xs font-semibold uppercase tracking-[0.16em] transition-all hover:bg-[var(--hero-gold)] hover:text-[var(--hero-navy)] hover:shadow-md font-sans"
+              className={buttonStyles({ variant: "primary", size: "lg" })}
             >
               <span>Discuss a Strategic Initiative</span>
-              <ArrowRight className="h-4 w-4" />
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </button>
 
             <a
               href="#interactive-scenario"
-              className="inline-flex items-center gap-2 px-8 py-4 rounded-full border border-slate-300 text-[var(--hero-navy)] bg-white hover:bg-slate-50 text-xs font-semibold uppercase tracking-[0.16em] transition-all font-sans shadow-xs"
+              className={buttonStyles({ variant: "outline", size: "lg" })}
             >
               <span>Re-run Simulation Sandboxes</span>
             </a>

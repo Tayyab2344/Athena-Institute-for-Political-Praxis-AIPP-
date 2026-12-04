@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import Container from "@/components/ui/Container";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import { buttonStyles } from "@/components/ui/Button";
 import { ApproachContent, ApproachPillar } from "@/lib/siteContent/types";
 
 const DEFAULT_APPROACH_PILLARS: ApproachPillar[] = [
@@ -121,7 +122,7 @@ export default function ApproachSection({ content }: ApproachSectionProps) {
                 <div className="md:col-span-3 flex justify-start md:justify-end">
                   <Link
                     href={pillar.href}
-                    className="inline-flex items-center gap-2 rounded-full border border-[#D9DEE2] bg-white px-4 py-2 text-sm font-semibold text-[#0D2C49] transition-all duration-200 group-hover:border-[#0D2C49] group-hover:bg-[#0D2C49] group-hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#B09C4B]"
+                    className={buttonStyles({ variant: "outline", size: "sm" })}
                     style={{ fontFamily: "var(--font-sans)" }}
                   >
                     <span>{pillar.linkText}</span>

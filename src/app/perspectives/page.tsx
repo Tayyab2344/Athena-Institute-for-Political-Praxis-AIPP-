@@ -39,29 +39,39 @@ export default async function PublicPerspectivesPage({ searchParams }: Perspecti
   const tagFilter = resolvedParams.tag?.trim() || undefined;
   const searchQuery = resolvedParams.search?.trim() || undefined;
 
-  const [perspectivesData, popularTags] = await Promise.all([
-    listPublicPerspectives({
-      page: currentPage,
-      limit: 10,
-      type: typeFilter,
-      tag: tagFilter,
-      search: searchQuery
-    }),
-    prisma.tag.findMany({
-      where: {
-        perspectives: {
-          some: {
-            perspective: {
-              status: "PUBLISHED",
-              publishedAt: { lte: new Date() }
+  let perspectivesData: Awaited<ReturnType<typeof listPublicPerspectives>> = {
+    items: [],
+    pagination: { page: currentPage, limit: 10, total: 0, totalPages: 0 }
+  };
+  let popularTags: Array<{ id: string; name: string; slug: string }> = [];
+
+  try {
+    [perspectivesData, popularTags] = await Promise.all([
+      listPublicPerspectives({
+        page: currentPage,
+        limit: 10,
+        type: typeFilter,
+        tag: tagFilter,
+        search: searchQuery
+      }),
+      prisma.tag.findMany({
+        where: {
+          perspectives: {
+            some: {
+              perspective: {
+                status: "PUBLISHED",
+                publishedAt: { lte: new Date() }
+              }
             }
           }
-        }
-      },
-      select: { id: true, name: true, slug: true },
-      take: 12
-    })
-  ]);
+        },
+        select: { id: true, name: true, slug: true },
+        take: 12
+      })
+    ]);
+  } catch (err) {
+    console.error("[perspectives] Unable to load public perspectives:", err);
+  }
 
   const { items, pagination } = perspectivesData;
 

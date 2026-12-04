@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import Container from "@/components/ui/Container";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import AnimatedMetric from "@/components/ui/AnimatedMetric";
 
 /* ─────────────────────────────────────────────────────────────
    Section 3: About AIPP
@@ -80,8 +81,8 @@ export default function AboutSection() {
             <div className="relative mx-auto w-full max-w-md lg:max-w-none">
 
               {/* Editorial Image of Women Leaders at International Summit */}
-              <div className="relative overflow-hidden rounded-xs border border-[#D9DEE2] bg-white p-2 shadow-sm">
-                <div className="relative aspect-[4/3] sm:aspect-[16/11] w-full overflow-hidden bg-[#0D2C49]">
+              <div className="relative overflow-hidden rounded-2xl border border-[#D9DEE2] bg-white p-2.5 shadow-[0_20px_50px_-15px_rgba(13,44,73,0.12)]">
+                <div className="relative aspect-[4/3] sm:aspect-[16/11] w-full overflow-hidden rounded-xl bg-[#0D2C49]">
                   <Image
                     src="/offer-women-summit.jpg"
                     alt="Women leaders in diplomatic dialogue at international peace summit"
@@ -91,9 +92,9 @@ export default function AboutSection() {
                   />
 
                   {/* Subtle lower tag */}
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#081D2E]/90 via-[#081D2E]/50 to-transparent p-5 pt-12">
+                  <div className="absolute inset-x-3 bottom-3 rounded-lg border border-white/15 bg-[#081D2E]/80 px-4 py-2.5 backdrop-blur-md">
                     <p
-                      className="text-xs text-white/90 font-medium"
+                      className="text-xs text-white/95 font-medium"
                       style={{ fontFamily: "var(--font-sans)" }}
                     >
                       Multilateral Peace Summit · Geneva Working Session
@@ -102,8 +103,19 @@ export default function AboutSection() {
                 </div>
               </div>
 
-              {/* Editorial Anchor Card */}
-              <div className="mt-4 border-l-2 border-[#B09C4B] bg-white p-4 sm:p-5 shadow-xs">
+              {/* Empirical Stat & Anchor Callout */}
+              <div className="mt-5 rounded-xl border border-[#D9DEE2] border-l-4 border-l-[#B09C4B] bg-white p-5 sm:p-6 shadow-xs">
+                <div className="flex items-baseline gap-3 mb-2">
+                  <AnimatedMetric
+                    value={35}
+                    suffix="%"
+                    className="text-3xl sm:text-4xl font-light text-[#0D2C49] tracking-tight font-serif"
+                  />
+                  <span className="text-[0.6875rem] font-semibold uppercase tracking-[0.14em] text-[#B09C4B]">
+                    Higher Treaty Longevity
+                  </span>
+                </div>
+                <div className="aipp-rule-draw h-px w-20 bg-[#B09C4B]/70 mb-3" />
                 <p
                   className="text-sm sm:text-[0.9375rem] text-[#243748] leading-relaxed italic"
                   style={{ fontFamily: "var(--font-serif)" }}
@@ -111,7 +123,7 @@ export default function AboutSection() {
                   &ldquo;When women participate directly in peace negotiations, the resulting agreements are 35% more likely to last at least 15 years.&rdquo;
                 </p>
                 <p
-                  className="mt-2 text-xs font-semibold text-[#0D2C49] uppercase tracking-wider"
+                  className="mt-2.5 text-[0.6875rem] font-semibold text-[#64717C] uppercase tracking-wider"
                   style={{ fontFamily: "var(--font-sans)" }}
                 >
                   UN &amp; AIPP Empirical Security Studies

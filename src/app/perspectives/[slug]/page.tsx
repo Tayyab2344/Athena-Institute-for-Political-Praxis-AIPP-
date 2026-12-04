@@ -6,6 +6,7 @@ import Navbar from "@/components/layout/Navbar";
 import Footer from "@/components/layout/Footer";
 import Container from "@/components/ui/Container";
 import JsonLd from "@/components/seo/JsonLd";
+import ReadingProgress from "@/components/ui/ReadingProgress";
 import { getCanonicalUrl, isSameDomainUrl } from "@/lib/seo/siteUrl";
 import { buildArticleSchema, buildBreadcrumbSchema } from "@/lib/seo/jsonLd";
 import PerspectiveShareBar from "@/components/perspectives/PerspectiveShareBar";
@@ -183,6 +184,7 @@ export default async function PublicPerspectiveDetailPage({
     <div className="min-h-screen flex flex-col bg-white">
       <JsonLd schema={[articleSchema, breadcrumbSchema]} />
       <Navbar />
+      <ReadingProgress />
 
       {isPreviewMode && (
         <div className="sticky top-0 z-50 bg-amber-500 text-slate-950 px-4 py-2.5 text-xs font-sans font-semibold flex items-center justify-between shadow-md">

@@ -414,19 +414,24 @@ export async function deleteSiteContent(id: string) {
 }
 
 export async function getPublicSiteContent<T = Record<string, unknown>>(key: string): Promise<T | null> {
-  const item = await prisma.siteContent.findUnique({
-    where: { key },
-    select: {
-      publishedVersion: true,
-      publishedJson: true
-    }
-  });
+  try {
+    const item = await prisma.siteContent.findUnique({
+      where: { key },
+      select: {
+        publishedVersion: true,
+        publishedJson: true
+      }
+    });
 
-  if (!item || item.publishedVersion <= 0 || !item.publishedJson) {
+    if (!item || item.publishedVersion <= 0 || !item.publishedJson) {
+      return null;
+    }
+
+    return item.publishedJson as T;
+  } catch (err) {
+    console.error(`[siteContent] Unable to load public content for "${key}":`, err);
     return null;
   }
-
-  return item.publishedJson as T;
 }
 
 export async function getSiteContentPreview<T = Record<string, unknown>>(key: string): Promise<T | null> {

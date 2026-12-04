@@ -106,12 +106,12 @@ export default function FooterNewsletterForm() {
                 placeholder="name@institution.org"
                 aria-invalid={status === "error" && !email ? "true" : undefined}
                 aria-describedby={status === "error" ? "footer-newsletter-error" : undefined}
-                className="w-full min-h-[44px] rounded-lg border border-white/20 bg-white/5 px-4 py-2.5 text-sm font-sans text-white placeholder-white/40 focus:border-[#B09C4B] focus:outline-none focus:ring-1 focus:ring-[#B09C4B] transition-colors disabled:opacity-50"
+                className="w-full min-h-[44px] rounded-full border border-white/20 bg-white/5 px-5 py-2.5 text-sm font-sans text-white placeholder-white/45 focus:border-[#B09C4B] focus:bg-white/10 focus:outline-none focus:ring-1 focus:ring-[#B09C4B] transition-all disabled:opacity-50"
               />
               <button
                 type="submit"
                 disabled={loading}
-                className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-lg bg-[#B09C4B] px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#081D2E] hover:bg-[#c4af56] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-all disabled:opacity-50 cursor-pointer shadow-xs"
+                className="group inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full bg-[#B09C4B] px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-[#081D2E] hover:-translate-y-0.5 hover:bg-white hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white transition-all duration-200 disabled:opacity-50 cursor-pointer shadow-xs"
               >
                 {loading ? (
                   <>
@@ -121,7 +121,7 @@ export default function FooterNewsletterForm() {
                 ) : (
                   <>
                     <span>Subscribe</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
                   </>
                 )}
               </button>

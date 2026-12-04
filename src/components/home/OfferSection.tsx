@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
 import Container from "@/components/ui/Container";
 import { ScrollReveal } from "@/components/ui/ScrollReveal";
+import { buttonStyles } from "@/components/ui/Button";
 
 /* ─────────────────────────────────────────────────────────────
    Section 4: What We Offer
@@ -85,27 +86,32 @@ export default function OfferSection() {
           </p>
         </ScrollReveal>
 
-        {/* Editorial Architectural Rows (Distinct from generic SaaS card kit) */}
+        {/* Architectural Interactive Pillar Ledger */}
         <div className="divide-y divide-[#D9DEE2] border-y border-[#D9DEE2]">
           {PILLARS.map((pillar, idx) => (
             <ScrollReveal
               key={pillar.number}
               variant="fade-up"
               delay={idx * 80}
-              className="group relative py-8 sm:py-10 lg:py-12 transition-colors duration-300 hover:bg-[#F7F7F7]/60"
+              className="group relative py-8 sm:py-10 lg:py-12 px-2 sm:px-4 transition-all duration-300 hover:bg-[#FAF9F5]"
             >
+              {/* Animated gold rail indicator */}
+              <span
+                aria-hidden="true"
+                className="absolute inset-y-4 left-0 w-0.5 bg-[#B09C4B] scale-y-0 origin-top transition-transform duration-300 ease-out group-hover:scale-y-100"
+              />
               <div className="grid grid-cols-1 md:grid-cols-12 gap-6 lg:gap-8 items-start md:items-center">
                 
                 {/* Index & Badge (3 cols) */}
                 <div className="md:col-span-3 flex items-center gap-4">
                   <span
-                    className="text-2xl sm:text-3xl font-light text-[#B09C4B]"
+                    className="text-3xl sm:text-4xl font-light text-[#B09C4B] transition-transform duration-300 group-hover:translate-x-1"
                     style={{ fontFamily: "var(--font-serif)" }}
                   >
                     {pillar.number}
                   </span>
                   <span
-                    className="text-xs font-semibold uppercase tracking-wider text-[#64717C] bg-white px-3 py-1 rounded-full border border-[#D9DEE2]"
+                    className="text-[0.6875rem] font-semibold uppercase tracking-wider text-[#243748] bg-[#F7F7F7] px-3 py-1.5 rounded-full border border-[#D9DEE2] group-hover:border-[#B09C4B]/50 transition-colors"
                     style={{ fontFamily: "var(--font-sans)" }}
                   >
                     {pillar.badge}
@@ -128,11 +134,11 @@ export default function OfferSection() {
                   </p>
                 </div>
 
-                {/* Action Link (3 cols) */}
+                {/* Unified Action Button (3 cols) */}
                 <div className="md:col-span-3 flex justify-start md:justify-end">
                   <Link
                     href={pillar.href}
-                    className="inline-flex items-center gap-2 rounded-full border border-[#D9DEE2] bg-white px-5 py-2.5 text-sm sm:text-base font-semibold text-[#0D2C49] transition-all duration-200 group-hover:border-[#0D2C49] group-hover:bg-[#0D2C49] group-hover:text-white focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#B09C4B]"
+                    className={buttonStyles({ variant: "outline", size: "md" })}
                     style={{ fontFamily: "var(--font-sans)" }}
                   >
                     <span>{pillar.linkText}</span>

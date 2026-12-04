@@ -51,7 +51,7 @@ export default function PublicAssistantLoader() {
             aria-expanded={isOpen}
             aria-controls="aipp-assistant-panel"
             aria-label="Open AIPP institutional information assistant"
-            className="group flex items-center gap-2.5 border border-[#B09C4B]/70 bg-[#0D2C49] px-4 py-2.5 text-sm font-medium text-white shadow-lg transition-colors duration-200 hover:border-[#B09C4B] hover:bg-[#081D2E] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#B09C4B] focus-visible:ring-offset-2 motion-reduce:transition-none"
+            className="group flex min-h-[44px] items-center gap-2.5 rounded-full border border-[#B09C4B]/70 bg-[#0D2C49]/95 px-4 py-2 text-sm font-semibold text-white shadow-xl backdrop-blur-md transition-all duration-200 hover:-translate-y-0.5 hover:border-[#B09C4B] hover:bg-[#081D2E] focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-[#B09C4B] focus-visible:ring-offset-2 motion-reduce:transition-none cursor-pointer"
           >
             <span className="relative h-6 w-6 shrink-0 overflow-hidden rounded-full border border-[#B09C4B]/60 bg-white">
               <Image
@@ -65,6 +65,10 @@ export default function PublicAssistantLoader() {
             <span className="whitespace-nowrap font-sans tracking-wide">
               Ask AIPP
             </span>
+            <span
+              aria-hidden="true"
+              className="h-2 w-2 rounded-full bg-[#B09C4B] shadow-[0_0_8px_rgba(176,156,75,0.85)] animate-pulse motion-reduce:animate-none"
+            />
           </button>
         </div>
       )}

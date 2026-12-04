@@ -81,7 +81,7 @@ export default function EventFilterBar() {
                   key={tab.value}
                   type="button"
                   onClick={() => updateFilters({ tab: tab.value })}
-                  className={`px-3 sm:px-3.5 py-1.5 rounded-full text-xs font-sans font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`min-h-[44px] sm:min-h-9 px-3.5 py-1.5 rounded-full text-xs font-sans font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     isActive
                       ? "bg-[#0D2C49] text-white shadow-xs"
                       : "text-[#243748] hover:bg-slate-100"
@@ -101,7 +101,7 @@ export default function EventFilterBar() {
                   key={fmt.value}
                   type="button"
                   onClick={() => updateFilters({ format: fmt.value })}
-                  className={`px-3 py-1.5 rounded-full text-xs font-sans font-medium whitespace-nowrap transition-colors cursor-pointer ${
+                  className={`min-h-[44px] sm:min-h-9 px-3.5 py-1.5 rounded-full text-xs font-sans font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     isActive
                       ? "bg-[#B09C4B] text-[#081D2E] shadow-xs"
                       : "text-[#243748] hover:bg-slate-100"
@@ -121,7 +121,7 @@ export default function EventFilterBar() {
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             placeholder="Search convenings, cities..."
-            className="w-full pl-9 pr-8 py-1.5 text-xs font-sans bg-white border border-[#D9DEE2] rounded-full focus:outline-hidden focus:border-[#B09C4B] transition-colors"
+            className="w-full min-h-[44px] sm:min-h-10 pl-9 pr-8 py-2 text-xs font-sans bg-white border border-[#D9DEE2] rounded-full focus:outline-hidden focus:border-[#B09C4B] transition-colors"
           />
           {searchInput && (
             <button
