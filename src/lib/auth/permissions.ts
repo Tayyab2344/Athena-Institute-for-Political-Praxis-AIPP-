@@ -21,6 +21,10 @@ export type AdminAction =
   | "reply_inquiries"
   | "view_subscribers"
   | "manage_subscribers"
+  | "manage_forms"
+  | "view_form_submissions"
+  | "manage_form_submissions"
+  | "export_form_submissions"
   | "use_editorial_ai";
 
 /**
@@ -42,6 +46,7 @@ export function hasPermission(role: AdminRole, action: AdminAction): boolean {
         action === "manage_perspectives" ||
         action === "manage_programs" ||
         action === "manage_events" ||
+        action === "manage_forms" ||
         action === "manage_site_content" ||
         action === "upload_files" ||
         action === "view_media" ||
@@ -56,7 +61,10 @@ export function hasPermission(role: AdminRole, action: AdminAction): boolean {
         action === "export_inquiries" ||
         action === "reply_inquiries" ||
         action === "view_subscribers" ||
-        action === "manage_subscribers"
+        action === "manage_subscribers" ||
+        action === "view_form_submissions" ||
+        action === "manage_form_submissions" ||
+        action === "export_form_submissions"
       );
 
     default:

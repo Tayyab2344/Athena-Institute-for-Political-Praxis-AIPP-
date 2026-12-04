@@ -46,6 +46,13 @@ interface ProgramOption {
   } | null;
 }
 
+interface FormPickerOption {
+  id: string;
+  title: string;
+  slug: string;
+  purpose: string;
+}
+
 interface EventFormData {
   id?: string;
   programId?: string | null;
@@ -60,6 +67,7 @@ interface EventFormData {
   virtualMeetingUrl?: string | null;
   isVirtualUrlPrivate: boolean;
   internalNotes?: string | null;
+  registrationFormId?: string | null;
   registrationUrl?: string | null;
   registrationDeadline?: string | null;
   startDateTime: string;
@@ -161,6 +169,8 @@ export default function AdminEventForm({
   const [virtualMeetingUrl, setVirtualMeetingUrl] = useState(initialData?.virtualMeetingUrl || "");
   const [isVirtualUrlPrivate, setIsVirtualUrlPrivate] = useState(initialData?.isVirtualUrlPrivate ?? true);
   const [internalNotes, setInternalNotes] = useState(initialData?.internalNotes || "");
+  const [formList, setFormList] = useState<FormPickerOption[]>([]);
+  const [registrationFormId, setRegistrationFormId] = useState<string>(initialData?.registrationFormId || "");
   const [registrationUrl, setRegistrationUrl] = useState(initialData?.registrationUrl || "");
   const [capacity, setCapacity] = useState<string>(initialData?.capacity ? String(initialData.capacity) : "");
 
@@ -228,7 +238,17 @@ export default function AdminEventForm({
         }
       } catch { }
     }
+    async function loadForms() {
+      try {
+        const res = await fetch("/api/admin/forms?picker=true", { cache: "no-store" });
+        if (res.ok) {
+          const data: { items?: FormPickerOption[] } = await res.json();
+          setFormList(data.items || []);
+        }
+      } catch { }
+    }
     loadPrograms();
+    loadForms();
   }, []);
 
   const allAvailableTimezones = useMemo(() => {
@@ -458,6 +478,7 @@ export default function AdminEventForm({
       virtualMeetingUrl: trimmedVirtualUrl || null,
       isVirtualUrlPrivate,
       internalNotes: internalNotes.trim() || null,
+      registrationFormId: registrationFormId.trim() || null,
       registrationUrl: trimmedRegUrl || null,
       registrationDeadline: regDeadlinePayload,
       startDateTime: startPayload,
@@ -1020,8 +1041,42 @@ export default function AdminEventForm({
             </h3>
 
             <div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <label className="block text-xs font-sans font-semibold uppercase tracking-wider text-[#081D2E]">
+                  CMS Registration Form
+                </label>
+                <a
+                  href="/admin/forms"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-[11px] font-sans font-medium text-[#0D2C49] hover:text-[#B09C4B] underline underline-offset-2"
+                >
+                  Manage Forms ↗
+                </a>
+              </div>
+              <select
+                value={registrationFormId}
+                onChange={(e) => {
+                  setRegistrationFormId(e.target.value);
+                  clearFieldError("registrationFormId");
+                }}
+                className="w-full px-3 py-2 text-xs sm:text-sm font-sans text-[#081D2E] rounded-lg border border-[#D9DEE2] bg-white focus:outline-hidden focus:border-[#B09C4B] cursor-pointer"
+              >
+                <option value="">None (Use External Registration URL below)</option>
+                {formList.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.title} ({f.purpose.replace(/_/g, " ")})
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-[10px] text-[#64717C]">
+                Link a published dynamic CMS form so clicking Register opens your custom on-site registration workflow and enforces capacity/deadlines automatically.
+              </p>
+            </div>
+
+            <div>
               <label className="block text-xs font-sans font-semibold uppercase tracking-wider text-[#081D2E] mb-1.5">
-                Registration URL
+                External Registration URL {registrationFormId ? "(Fallback Only)" : ""}
               </label>
               <input
                 type="url"

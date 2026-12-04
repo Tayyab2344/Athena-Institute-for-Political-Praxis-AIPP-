@@ -1,4 +1,4 @@
-import { Prisma, ContentStatus, EventFormat, EventStatus, MediaAssetType } from "@prisma/client";
+import { Prisma, ContentStatus, EventFormat, EventStatus, FormSubmissionStatus, MediaAssetType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { normalizeSlug } from "@/lib/media/slug";
 import { sanitizeHtmlContent } from "@/lib/perspectives/content";
@@ -512,6 +512,18 @@ export async function createEvent(input: EventCreateInput) {
       programId = referencedProgram.id;
     }
 
+    let registrationFormId: string | null = null;
+    if (input.registrationFormId && input.registrationFormId.trim()) {
+      const referencedForm = await tx.formDefinition.findUnique({
+        where: { id: input.registrationFormId.trim() },
+        select: { id: true }
+      });
+      if (!referencedForm) {
+        throw new ProgramNotFoundError("Referenced registration form does not exist");
+      }
+      registrationFormId = referencedForm.id;
+    }
+
     const slug = await resolveAvailableEventSlug(tx, input.slug || input.title);
 
     const startsAtUtc = parseEventDateTime(input.startDateTime, input.timezone);
@@ -549,6 +561,7 @@ export async function createEvent(input: EventCreateInput) {
         virtualMeetingUrl: input.virtualMeetingUrl?.trim() || null,
         isVirtualUrlPrivate: input.isVirtualUrlPrivate ?? true,
         internalNotes: input.internalNotes?.trim() || null,
+        registrationFormId,
         registrationUrl: input.registrationUrl?.trim() || null,
         registrationDeadline: regDeadlineUtc,
         startDateTime: startsAtUtc,
@@ -562,6 +575,14 @@ export async function createEvent(input: EventCreateInput) {
       },
       include: {
         program: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            status: true
+          }
+        },
+        registrationForm: {
           select: {
             id: true,
             title: true,
@@ -601,6 +622,23 @@ export async function updateEvent(id: string, input: EventUpdateInput) {
         programId = referencedProgram.id;
       } else {
         programId = null;
+      }
+    }
+
+    let registrationFormId = existing.registrationFormId;
+    if (input.registrationFormId !== undefined) {
+      const trimmedFormId = input.registrationFormId?.trim() || null;
+      if (trimmedFormId) {
+        const referencedForm = await tx.formDefinition.findUnique({
+          where: { id: trimmedFormId },
+          select: { id: true }
+        });
+        if (!referencedForm) {
+          throw new ProgramNotFoundError("Referenced registration form does not exist");
+        }
+        registrationFormId = referencedForm.id;
+      } else {
+        registrationFormId = null;
       }
     }
 
@@ -662,6 +700,7 @@ export async function updateEvent(id: string, input: EventUpdateInput) {
         ...(input.virtualMeetingUrl !== undefined ? { virtualMeetingUrl: input.virtualMeetingUrl?.trim() || null } : {}),
         ...(input.isVirtualUrlPrivate !== undefined ? { isVirtualUrlPrivate: input.isVirtualUrlPrivate } : {}),
         ...(input.internalNotes !== undefined ? { internalNotes: input.internalNotes?.trim() || null } : {}),
+        registrationFormId,
         ...(input.registrationUrl !== undefined ? { registrationUrl: input.registrationUrl?.trim() || null } : {}),
         registrationDeadline: regDeadlineUtc,
         startDateTime: startsAtUtc,
@@ -675,6 +714,14 @@ export async function updateEvent(id: string, input: EventUpdateInput) {
       },
       include: {
         program: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            status: true
+          }
+        },
+        registrationForm: {
           select: {
             id: true,
             title: true,
@@ -737,6 +784,14 @@ export async function getAdminEventById(id: string) {
           coverImageAsset: {
             select: PUBLIC_MEDIA_SELECT
           }
+        }
+      },
+      registrationForm: {
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          status: true
         }
       }
     }
@@ -941,6 +996,28 @@ export async function listPublicEvents(query: EventPublicQuery) {
         locationAddress: true,
         virtualMeetingUrl: true,
         isVirtualUrlPrivate: true,
+        registrationFormId: true,
+        registrationForm: {
+          select: {
+            id: true,
+            title: true,
+            slug: true,
+            status: true,
+            closesAt: true,
+            maxSubmissions: true
+          }
+        },
+        _count: {
+          select: {
+            submissions: {
+              where: {
+                status: {
+                  in: [FormSubmissionStatus.NEW, FormSubmissionStatus.REVIEWED, FormSubmissionStatus.CONFIRMED]
+                }
+              }
+            }
+          }
+        },
         registrationUrl: true,
         registrationDeadline: true,
         startDateTime: true,
@@ -976,6 +1053,17 @@ export async function listPublicEvents(query: EventPublicQuery) {
     locationName: ev.locationName,
     locationAddress: ev.locationAddress,
     virtualMeetingUrl: ev.isVirtualUrlPrivate ? null : ev.virtualMeetingUrl,
+    registrationFormId: ev.registrationFormId,
+    registrationForm: ev.registrationForm && ev.registrationForm.status === ContentStatus.PUBLISHED
+      ? {
+          id: ev.registrationForm.id,
+          title: ev.registrationForm.title,
+          slug: ev.registrationForm.slug,
+          closesAt: ev.registrationForm.closesAt,
+          maxSubmissions: ev.registrationForm.maxSubmissions
+        }
+      : null,
+    activeRegistrations: ev._count.submissions,
     registrationUrl: ev.registrationUrl,
     registrationDeadline: ev.registrationDeadline,
     startDateTime: ev.startDateTime,
@@ -1028,6 +1116,28 @@ export async function getPublicEventBySlug(slug: string) {
       locationAddress: true,
       virtualMeetingUrl: true,
       isVirtualUrlPrivate: true,
+      registrationFormId: true,
+      registrationForm: {
+        select: {
+          id: true,
+          title: true,
+          slug: true,
+          status: true,
+          closesAt: true,
+          maxSubmissions: true
+        }
+      },
+      _count: {
+        select: {
+          submissions: {
+            where: {
+              status: {
+                in: [FormSubmissionStatus.NEW, FormSubmissionStatus.REVIEWED, FormSubmissionStatus.CONFIRMED]
+              }
+            }
+          }
+        }
+      },
       registrationUrl: true,
       registrationDeadline: true,
       startDateTime: true,
@@ -1065,6 +1175,17 @@ export async function getPublicEventBySlug(slug: string) {
     locationName: event.locationName,
     locationAddress: event.locationAddress,
     virtualMeetingUrl: event.isVirtualUrlPrivate ? null : event.virtualMeetingUrl,
+    registrationFormId: event.registrationFormId,
+    registrationForm: event.registrationForm && event.registrationForm.status === ContentStatus.PUBLISHED
+      ? {
+          id: event.registrationForm.id,
+          title: event.registrationForm.title,
+          slug: event.registrationForm.slug,
+          closesAt: event.registrationForm.closesAt,
+          maxSubmissions: event.registrationForm.maxSubmissions
+        }
+      : null,
+    activeRegistrations: event._count.submissions,
     registrationUrl: event.registrationUrl,
     registrationDeadline: event.registrationDeadline,
     startDateTime: event.startDateTime,

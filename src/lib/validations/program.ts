@@ -78,6 +78,7 @@ export const eventCreateSchema = z
       .or(z.literal("")),
     isVirtualUrlPrivate: z.boolean().optional().default(true),
     internalNotes: z.string().trim().max(2000, "Internal notes cannot exceed 2000 characters").optional().nullable().or(z.literal("")),
+    registrationFormId: z.string().trim().optional().nullable().or(z.literal("")),
     registrationUrl: z
       .string()
       .trim()
@@ -158,6 +159,7 @@ export const eventUpdateSchema = z
       .or(z.literal("")),
     isVirtualUrlPrivate: z.boolean().optional(),
     internalNotes: z.string().trim().max(2000).optional().nullable().or(z.literal("")),
+    registrationFormId: z.string().trim().optional().nullable().or(z.literal("")),
     registrationUrl: z
       .string()
       .trim()
@@ -231,6 +233,7 @@ const FIELD_LABELS: Record<string, string> = {
   locationName: "Location / Venue Name",
   locationAddress: "Venue Address",
   virtualMeetingUrl: "Virtual Meeting URL",
+  registrationFormId: "Registration Form",
   registrationUrl: "Registration URL",
   registrationDeadline: "Registration Deadline",
   startDateTime: "Start Date & Time",

@@ -24,6 +24,7 @@ import {
   Calendar,
   ArrowRightLeft,
   ShieldCheck,
+  ClipboardList,
 } from "lucide-react";
 import { AdminRole } from "@prisma/client";
 import { SafeAdminUser } from "@/lib/auth/session";
@@ -186,6 +187,19 @@ export const ADMIN_MODULES: NavModuleItem[] = [
     href: "/admin/inquiries",
     icon: Inbox,
     roles: [AdminRole.SUPER_ADMIN, AdminRole.INQUIRY_MANAGER],
+  },
+  {
+    id: "forms",
+    group: "operations",
+    label: "Forms & Surveys",
+    shortLabel: "Forms",
+    href: "/admin/forms",
+    icon: ClipboardList,
+    roles: [AdminRole.SUPER_ADMIN, AdminRole.EDITOR, AdminRole.INQUIRY_MANAGER],
+    subLinks: [
+      { label: "All Forms", href: "/admin/forms", icon: List },
+      { label: "Create Form", href: "/admin/forms/new", icon: Plus },
+    ],
   },
   {
     id: "email",

@@ -11,7 +11,7 @@ import {
   AlertTriangle,
   Sparkles
 } from "lucide-react";
-import { EventCardItem } from "./EventCard";
+import { EventCardItem, getEventRegistrationState } from "./EventCard";
 import { EventFormat } from "@prisma/client";
 
 const FORMAT_CONFIG: Record<EventFormat, { label: string; icon: typeof MapPin }> = {
@@ -21,7 +21,8 @@ const FORMAT_CONFIG: Record<EventFormat, { label: string; icon: typeof MapPin }>
 };
 
 export default function EventFeatured({ item }: { item: EventCardItem }) {
-  const isCancelled = item.isCancelled || item.eventStatus === "CANCELLED";
+  const regState = getEventRegistrationState(item);
+  const isCancelled = regState.isCancelled;
   const formatInfo = FORMAT_CONFIG[item.format] || { label: item.format, icon: Globe };
   const FormatIcon = formatInfo.icon;
   const coverUrl = item.program?.coverImageAsset?.secureUrl;
@@ -108,16 +109,29 @@ export default function EventFeatured({ item }: { item: EventCardItem }) {
               <ArrowUpRight className="w-4 h-4" />
             </Link>
 
-            {item.registrationUrl && !isCancelled && item.eventStatus === "SCHEDULED" && (
-              <a
-                href={item.registrationUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-xs font-sans font-semibold uppercase tracking-wider bg-[#B09C4B] text-[#081D2E] hover:bg-white hover:text-[#081D2E] transition-all duration-300 shadow-md shrink-0 cursor-pointer"
-              >
-                Register Now ↗
-              </a>
-            )}
+            {regState.canRegister && regState.href ? (
+              regState.isInternalForm ? (
+                <Link
+                  href={regState.href}
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-xs font-sans font-semibold uppercase tracking-wider bg-[#B09C4B] text-[#081D2E] hover:bg-white hover:text-[#081D2E] transition-all duration-300 shadow-md shrink-0 cursor-pointer"
+                >
+                  Register Now →
+                </Link>
+              ) : (
+                <a
+                  href={regState.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-xs font-sans font-semibold uppercase tracking-wider bg-[#B09C4B] text-[#081D2E] hover:bg-white hover:text-[#081D2E] transition-all duration-300 shadow-md shrink-0 cursor-pointer"
+                >
+                  Register Now ↗
+                </a>
+              )
+            ) : regState.closedReason ? (
+              <span className="inline-flex items-center px-4 py-2 rounded-full text-xs font-sans font-semibold uppercase tracking-wider bg-white/10 text-slate-300 border border-white/15">
+                {regState.closedReason}
+              </span>
+            ) : null}
           </div>
         </div>
       </div>

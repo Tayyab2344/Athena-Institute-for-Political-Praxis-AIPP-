@@ -24,6 +24,15 @@ export interface EventCardItem {
   locationName?: string | null;
   locationAddress?: string | null;
   virtualMeetingUrl?: string | null;
+  registrationFormId?: string | null;
+  registrationForm?: {
+    id: string;
+    title: string;
+    slug: string;
+    closesAt?: Date | string | null;
+    maxSubmissions?: number | null;
+  } | null;
+  activeRegistrations?: number;
   registrationUrl?: string | null;
   registrationDeadline?: Date | string | null;
   startDateTime: Date | string;
@@ -66,8 +75,62 @@ const FORMAT_CONFIG: Record<EventFormat, { label: string; icon: typeof MapPin; b
   }
 };
 
+export function getEventRegistrationState(item: Pick<
+  EventCardItem,
+  | "slug"
+  | "registrationForm"
+  | "registrationUrl"
+  | "registrationDeadline"
+  | "endDateTime"
+  | "capacity"
+  | "activeRegistrations"
+  | "isCancelled"
+  | "eventStatus"
+>) {
+  const now = Date.now();
+  const isCancelled = Boolean(item.isCancelled || item.eventStatus === "CANCELLED");
+  const isCompleted = item.eventStatus === "COMPLETED" || new Date(item.endDateTime).getTime() < now;
+  const isScheduled = !isCancelled && item.eventStatus === "SCHEDULED" && !isCompleted;
+  const deadlinePassed =
+    Boolean(item.registrationDeadline && new Date(item.registrationDeadline).getTime() < now) ||
+    Boolean(item.registrationForm?.closesAt && new Date(item.registrationForm.closesAt).getTime() < now);
+  const activeRegs = item.activeRegistrations ?? 0;
+  const capacityFull = Boolean(item.capacity && activeRegs >= item.capacity);
+  const remainingSpots =
+    item.capacity !== null && item.capacity !== undefined
+      ? Math.max(0, item.capacity - activeRegs)
+      : null;
+
+  const isInternalForm = Boolean(item.registrationForm?.slug);
+  const href = isInternalForm
+    ? `/forms/${item.registrationForm!.slug}?event=${item.slug}`
+    : item.registrationUrl || null;
+
+  const canRegister = Boolean(href) && isScheduled && !deadlinePassed && !capacityFull;
+  let closedReason: string | null = null;
+  if (href && !canRegister) {
+    if (isCancelled) closedReason = "Cancelled";
+    else if (isCompleted) closedReason = "Concluded";
+    else if (deadlinePassed) closedReason = "Deadline Passed";
+    else if (capacityFull) closedReason = "Registration Full";
+  }
+
+  return {
+    href,
+    isInternalForm,
+    canRegister,
+    isCancelled,
+    isCompleted,
+    deadlinePassed,
+    capacityFull,
+    remainingSpots,
+    closedReason,
+  };
+}
+
 export default function EventCard({ item }: { item: EventCardItem }) {
-  const isCancelled = item.isCancelled || item.eventStatus === "CANCELLED";
+  const regState = getEventRegistrationState(item);
+  const isCancelled = regState.isCancelled;
   const formatInfo = FORMAT_CONFIG[item.format] || {
     label: item.format,
     icon: Globe,
@@ -172,16 +235,29 @@ export default function EventCard({ item }: { item: EventCardItem }) {
             <ArrowUpRight className="w-3.5 h-3.5" />
           </Link>
 
-          {item.registrationUrl && !isCancelled && item.eventStatus === "SCHEDULED" && (
-            <a
-              href={item.registrationUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-sans font-medium text-[#081D2E] bg-[#B09C4B]/20 hover:bg-[#B09C4B]/30 border border-[#B09C4B]/40 transition-colors"
-            >
-              Register ↗
-            </a>
-          )}
+          {regState.canRegister && regState.href ? (
+            regState.isInternalForm ? (
+              <Link
+                href={regState.href}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-sans font-medium text-[#081D2E] bg-[#B09C4B]/20 hover:bg-[#B09C4B]/30 border border-[#B09C4B]/40 transition-colors"
+              >
+                Register →
+              </Link>
+            ) : (
+              <a
+                href={regState.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-sans font-medium text-[#081D2E] bg-[#B09C4B]/20 hover:bg-[#B09C4B]/30 border border-[#B09C4B]/40 transition-colors"
+              >
+                Register ↗
+              </a>
+            )
+          ) : regState.closedReason ? (
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-sans font-medium text-slate-500 bg-slate-100 border border-slate-200">
+              {regState.closedReason}
+            </span>
+          ) : null}
         </div>
       </div>
     </article>

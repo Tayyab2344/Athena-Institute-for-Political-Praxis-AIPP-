@@ -643,9 +643,10 @@ model Program {
   orderIndex        Int            @default(0)
   status            ContentStatus  @default(DRAFT)
   coverImageAssetId String?
-  coverImageAsset   MediaAsset?    @relation("ProgramCoverAsset", fields: [coverImageAssetId], references: [id], onDelete: Restrict)
+  coverImageAsset   MediaAsset?      @relation("ProgramCoverAsset", fields: [coverImageAssetId], references: [id], onDelete: Restrict)
   events            ProgramEvent[]
-  createdAt         DateTime       @default(now()) @db.Timestamptz(3)
+  submissions       FormSubmission[]
+  createdAt         DateTime         @default(now()) @db.Timestamptz(3)
   updatedAt         DateTime       @updatedAt @db.Timestamptz(3)
 
   @@index([status])
@@ -668,6 +669,8 @@ model ProgramEvent {
   isVirtualUrlPrivate  Boolean           @default(true)
   internalNotes        String?
   registrationUrl      String?
+  registrationFormId   String?
+  registrationForm     FormDefinition?   @relation("EventRegistrationForm", fields: [registrationFormId], references: [id], onDelete: SetNull)
   registrationDeadline DateTime?         @db.Timestamptz(3)
   startDateTime        DateTime          @db.Timestamptz(3)
   endDateTime          DateTime          @db.Timestamptz(3)
@@ -677,10 +680,12 @@ model ProgramEvent {
   eventStatus          EventStatus       @default(SCHEDULED)
   status               ContentStatus     @default(DRAFT)
   publishedAt          DateTime?         @db.Timestamptz(3)
+  submissions          FormSubmission[]
   createdAt            DateTime          @default(now()) @db.Timestamptz(3)
   updatedAt            DateTime          @updatedAt @db.Timestamptz(3)
 
   @@index([programId])
+  @@index([registrationFormId])
   @@index([status, startDateTime])
   @@index([eventStatus])
 }
@@ -841,4 +846,107 @@ model AiInteractionLog {
   @@index([interface, createdAt])
   @@index([adminUserId])
   @@index([createdAt])
+}
+
+// ==============================================================================
+// Dynamic CMS Form Builder & Submissions Engine
+// Supports Surveys, Event Registration, Program Admissions & Data Collection
+// ==============================================================================
+
+enum FormPurpose {
+  EVENT_REGISTRATION
+  PROGRAM_ADMISSION
+  SURVEY
+  DATA_COLLECTION
+  RESEARCH_CALL
+  GENERAL
+}
+
+enum FormFieldType {
+  TEXT
+  TEXTAREA
+  EMAIL
+  PHONE
+  NUMBER
+  SELECT
+  RADIO
+  CHECKBOX
+  DATE
+  URL
+}
+
+enum FormSubmissionStatus {
+  NEW
+  REVIEWED
+  CONFIRMED
+  WAITLISTED
+  ARCHIVED
+  SPAM
+}
+
+model FormDefinition {
+  id                    String           @id @default(cuid())
+  title                 String
+  slug                  String           @unique
+  description           String?          @db.Text
+  purpose               FormPurpose      @default(GENERAL)
+  status                ContentStatus    @default(DRAFT)
+  submitButtonLabel     String           @default("Submit Response")
+  successMessage        String?          @db.Text
+  maxSubmissions        Int?
+  closesAt              DateTime?        @db.Timestamptz(3)
+  sendConfirmationEmail Boolean          @default(true)
+  sendAdminNotification Boolean          @default(true)
+  fields                FormField[]
+  submissions           FormSubmission[]
+  events                ProgramEvent[]   @relation("EventRegistrationForm")
+  publishedAt           DateTime?        @db.Timestamptz(3)
+  createdAt             DateTime         @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime         @updatedAt @db.Timestamptz(3)
+
+  @@index([status])
+  @@index([purpose])
+}
+
+model FormField {
+  id          String         @id @default(cuid())
+  formId      String
+  form        FormDefinition @relation(fields: [formId], references: [id], onDelete: Cascade)
+  key         String
+  label       String
+  fieldType   FormFieldType  @default(TEXT)
+  placeholder String?
+  helpText    String?
+  required    Boolean        @default(false)
+  optionsJson Json?
+  orderIndex  Int            @default(0)
+  createdAt   DateTime       @default(now()) @db.Timestamptz(3)
+  updatedAt   DateTime       @updatedAt @db.Timestamptz(3)
+
+  @@unique([formId, key])
+  @@index([formId, orderIndex])
+}
+
+model FormSubmission {
+  id              String               @id @default(cuid())
+  referenceNumber String               @unique
+  formId          String
+  form            FormDefinition       @relation(fields: [formId], references: [id], onDelete: Cascade)
+  eventId         String?
+  event           ProgramEvent?        @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  programId       String?
+  program         Program?             @relation(fields: [programId], references: [id], onDelete: SetNull)
+  submitterName   String?
+  submitterEmail  String?
+  answersJson     Json
+  status          FormSubmissionStatus @default(NEW)
+  ipAddress       String?
+  userAgent       String?
+  createdAt       DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt       DateTime             @updatedAt @db.Timestamptz(3)
+
+  @@index([formId, createdAt])
+  @@index([eventId, status])
+  @@index([status])
+  @@index([submitterEmail])
 }

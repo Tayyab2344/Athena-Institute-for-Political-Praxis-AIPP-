@@ -68,6 +68,7 @@ export default async function AdminEditEventPage({
         virtualMeetingUrl: eventData.virtualMeetingUrl,
         isVirtualUrlPrivate: eventData.isVirtualUrlPrivate,
         internalNotes: eventData.internalNotes,
+        registrationFormId: eventData.registrationFormId,
         registrationUrl: eventData.registrationUrl,
         registrationDeadline: eventData.registrationDeadline ? eventData.registrationDeadline.toISOString() : null,
         startDateTime: eventData.startDateTime.toISOString(),

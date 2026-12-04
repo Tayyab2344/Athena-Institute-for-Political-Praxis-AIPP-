@@ -21,14 +21,14 @@ import {
   Building2,
   Globe,
   ArrowLeft,
-  ArrowUpRight,
   ShieldAlert,
   AlertTriangle,
   Users,
   Layers,
   Lock
 } from "lucide-react";
-import { EventFormat } from "@prisma/client";
+import { ContentStatus, EventFormat, FormSubmissionStatus } from "@prisma/client";
+import { getEventRegistrationState } from "@/components/events/EventCard";
 
 export const revalidate = 60;
 
@@ -84,6 +84,27 @@ export default async function PublicEventDetailPage({
       const rawDraft = await prisma.programEvent.findUnique({
         where: { slug },
         include: {
+          registrationForm: {
+            select: {
+              id: true,
+              title: true,
+              slug: true,
+              status: true,
+              closesAt: true,
+              maxSubmissions: true
+            }
+          },
+          _count: {
+            select: {
+              submissions: {
+                where: {
+                  status: {
+                    in: [FormSubmissionStatus.NEW, FormSubmissionStatus.REVIEWED, FormSubmissionStatus.CONFIRMED]
+                  }
+                }
+              }
+            }
+          },
           program: {
             select: {
               id: true,
@@ -109,6 +130,18 @@ export default async function PublicEventDetailPage({
           locationName: rawDraft.locationName,
           locationAddress: rawDraft.locationAddress,
           virtualMeetingUrl: rawDraft.isVirtualUrlPrivate ? null : rawDraft.virtualMeetingUrl,
+          registrationFormId: rawDraft.registrationFormId,
+          registrationForm:
+            rawDraft.registrationForm && rawDraft.registrationForm.status === ContentStatus.PUBLISHED
+              ? {
+                id: rawDraft.registrationForm.id,
+                title: rawDraft.registrationForm.title,
+                slug: rawDraft.registrationForm.slug,
+                closesAt: rawDraft.registrationForm.closesAt,
+                maxSubmissions: rawDraft.registrationForm.maxSubmissions
+              }
+              : null,
+          activeRegistrations: rawDraft._count.submissions,
           registrationUrl: rawDraft.registrationUrl,
           registrationDeadline: rawDraft.registrationDeadline,
           startDateTime: rawDraft.startDateTime,
@@ -132,7 +165,8 @@ export default async function PublicEventDetailPage({
     notFound();
   }
 
-  const isCancelled = event.isCancelled || event.eventStatus === "CANCELLED";
+  const regState = getEventRegistrationState(event);
+  const isCancelled = regState.isCancelled;
   const formatInfo = FORMAT_CONFIG[event.format] || { label: event.format, icon: Globe };
   const FormatIcon = formatInfo.icon;
   const coverUrl = event.program?.coverImageAsset?.secureUrl;
@@ -359,26 +393,44 @@ export default async function PublicEventDetailPage({
                           <span className="font-semibold text-[#081D2E] text-sm flex items-center gap-1.5">
                             <Users className="w-4 h-4 text-[#B09C4B] shrink-0" />
                             {event.capacity} Registered Delegates
+                            {regState.remainingSpots !== null && event.registrationForm && (
+                              <span className="text-xs font-normal text-[#64717C]">
+                                ({regState.remainingSpots} spots left)
+                              </span>
+                            )}
                           </span>
                         </div>
                       )}
                     </div>
 
-                    {event.registrationUrl && !isCancelled && event.eventStatus === "SCHEDULED" ? (
+                    {regState.canRegister && regState.href ? (
                       <div className="pt-4 border-t border-[#D9DEE2] space-y-2">
-                        <a
-                          href={event.registrationUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-xs font-sans font-semibold uppercase tracking-wider bg-[#0D2C49] text-white hover:bg-[#B09C4B] hover:text-[#081D2E] transition-all duration-300 shadow-xs"
-                        >
-                          Register for Convening ↗
-                        </a>
+                        {regState.isInternalForm ? (
+                          <Link
+                            href={regState.href}
+                            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-xs font-sans font-semibold uppercase tracking-wider bg-[#0D2C49] text-white hover:bg-[#B09C4B] hover:text-[#081D2E] transition-all duration-300 shadow-xs"
+                          >
+                            Register for Convening →
+                          </Link>
+                        ) : (
+                          <a
+                            href={regState.href}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-full inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full text-xs font-sans font-semibold uppercase tracking-wider bg-[#0D2C49] text-white hover:bg-[#B09C4B] hover:text-[#081D2E] transition-all duration-300 shadow-xs"
+                          >
+                            Register for Convening ↗
+                          </a>
+                        )}
                         {event.registrationDeadline && (
                           <span className="text-[11px] font-sans text-slate-500 text-center block">
                             Registration Deadline: {new Date(event.registrationDeadline).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
                           </span>
                         )}
+                      </div>
+                    ) : regState.closedReason ? (
+                      <div className="pt-4 border-t border-[#D9DEE2] text-center text-xs font-sans font-semibold text-rose-600">
+                        Registration Closed ({regState.closedReason})
                       </div>
                     ) : isCancelled ? (
                       <div className="pt-4 border-t border-[#D9DEE2] text-center text-xs font-sans font-semibold text-rose-600">
