@@ -100,6 +100,7 @@ export async function PATCH(
   try {
     const updated = await updateProgram(trimmedId, parsed.data);
     try {
+      revalidatePath("/");
       revalidatePath("/programs");
       if (updated.slug) {
         revalidatePath(`/programs/${updated.slug}`);
@@ -163,6 +164,7 @@ export async function DELETE(
   try {
     const result = await deleteProgram(trimmedId);
     try {
+      revalidatePath("/");
       revalidatePath("/programs");
       if (result.slug) {
         revalidatePath(`/programs/${result.slug}`);

@@ -123,13 +123,7 @@ export default async function PublicEventsPage({ searchParams }: EventsPageProps
             <EventFilterBar />
           </div>
 
-          {gridItems.length > 0 ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
-              {gridItems.map((item) => (
-                <EventCard key={item.id} item={item} />
-              ))}
-            </div>
-          ) : (
+          {items.length === 0 ? (
             <div className="text-center py-20 px-4 bg-[#F7F7F7] border border-[#D9DEE2] rounded-2xl space-y-4">
               <div className="w-12 h-12 rounded-full bg-[#0D2C49]/10 text-[#0D2C49] flex items-center justify-center mx-auto">
                 <Calendar className="w-6 h-6" />
@@ -149,7 +143,13 @@ export default async function PublicEventsPage({ searchParams }: EventsPageProps
                 </Link>
               </div>
             </div>
-          )}
+          ) : gridItems.length > 0 ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+              {gridItems.map((item) => (
+                <EventCard key={item.id} item={item} />
+              ))}
+            </div>
+          ) : null}
 
           {pagination.totalPages > 1 && (
             <nav

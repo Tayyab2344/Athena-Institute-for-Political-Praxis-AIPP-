@@ -84,6 +84,7 @@ export async function POST(request: Request) {
   try {
     const program = await createProgram(parsed.data);
     try {
+      revalidatePath("/");
       revalidatePath("/programs");
       if (program.slug) {
         revalidatePath(`/programs/${program.slug}`);

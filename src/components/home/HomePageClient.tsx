@@ -5,12 +5,18 @@ import Navbar from "@/components/layout/Navbar";
 import HeroSection from "@/components/home/HeroSection";
 import AboutSection from "@/components/home/AboutSection";
 import OfferSection from "@/components/home/OfferSection";
+import FeaturedProgramsSection from "@/components/home/FeaturedProgramsSection";
 import ResearchPerspectivesSection from "@/components/home/ResearchPerspectivesSection";
 import ClosingCtaSection from "@/components/home/ClosingCtaSection";
 import Footer from "@/components/layout/Footer";
 import ContactModal from "@/components/ui/ContactModal";
+import type { ProgramCardItem } from "@/components/programs/ProgramCard";
 
-export default function HomePageClient() {
+interface HomePageClientProps {
+  featuredPrograms?: ProgramCardItem[];
+}
+
+export default function HomePageClient({ featuredPrograms = [] }: HomePageClientProps) {
   const [isContactOpen, setIsContactOpen] = useState(false);
   const [contactPathway, setContactPathway] = useState("General Inquiry");
 
@@ -29,6 +35,7 @@ export default function HomePageClient() {
       <HeroSection />
       <AboutSection />
       <OfferSection />
+      <FeaturedProgramsSection programs={featuredPrograms} />
       <ResearchPerspectivesSection />
       <ClosingCtaSection onOpenContact={handleOpenContact} />
       <Footer onOpenContact={handleOpenContact} />

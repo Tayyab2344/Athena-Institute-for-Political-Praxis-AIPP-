@@ -85,7 +85,7 @@ export default function ProgramCard({ item }: { item: ProgramCardItem }) {
           )}
 
           <p className="font-sans text-sm text-[#64717C] leading-relaxed line-clamp-3">
-            {item.description}
+            {item.description.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()}
           </p>
         </div>
 
