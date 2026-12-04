@@ -4,7 +4,8 @@ import { requireAdminAuth } from "@/lib/auth/permissions";
 import { validateRequestOrigin } from "@/lib/auth/csrf";
 import {
   eventCreateSchema,
-  eventAdminQuerySchema
+  eventAdminQuerySchema,
+  formatZodValidationError
 } from "@/lib/validations/program";
 import {
   createEvent,
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
   const parsed = eventCreateSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Validation failed", details: parsed.error.format() },
+      formatZodValidationError(parsed.error),
       { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
     );
   }

@@ -189,7 +189,20 @@ export default function AdminEventForm({
   const [editorialStatus, setEditorialStatus] = useState<ContentStatus>(initialData?.status || "DRAFT");
 
   const [formError, setFormError] = useState<string | null>(null);
+  const [errorIssues, setErrorIssues] = useState<string[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [confirmPublishOpen, setConfirmPublishOpen] = useState(false);
+
+  const clearFieldError = (field: string) => {
+    setFieldErrors((prev) => {
+      if (!prev[field]) return prev;
+      const next = { ...prev };
+      delete next[field];
+      return next;
+    });
+  };
+
+  const getFieldError = (field: string): string | null => fieldErrors[field]?.[0] || null;
 
   useEffect(() => {
     async function loadPrograms() {
@@ -295,56 +308,110 @@ export default function AdminEventForm({
 
   const handleTitleChange = (val: string) => {
     setTitle(val);
+    clearFieldError("title");
     if (!isSlugManual) {
       setSlug(normalizeSlug(val));
+      clearFieldError("slug");
     }
   };
 
   const handleTimezoneSelect = (tz: string) => {
     setTimezone(tz);
+    clearFieldError("timezone");
     setShowTzPicker(false);
     setTzSearch("");
     setDstOffsetOverride("");
   };
 
+  const isValidHttpUrl = (raw: string): boolean => {
+    try {
+      const parsed = new URL(raw);
+      return parsed.protocol === "http:" || parsed.protocol === "https:";
+    } catch {
+      return false;
+    }
+  };
+
   const submitForm = async (targetEditorialStatus: ContentStatus) => {
     setFormError(null);
+    setErrorIssues([]);
+    setFieldErrors({});
+
+    const nextFieldErrors: Record<string, string[]> = {};
+    const nextIssues: string[] = [];
+    const addClientError = (field: string, label: string, msg: string) => {
+      if (!nextFieldErrors[field]) nextFieldErrors[field] = [];
+      nextFieldErrors[field].push(msg);
+      nextIssues.push(`${label}: ${msg}`);
+    };
 
     const trimmedTitle = title.trim();
     if (trimmedTitle.length < 3) {
-      setFormError("Event title must be at least 3 characters.");
-      return;
+      addClientError("title", "Event Title", "Must be at least 3 characters.");
     }
 
     const trimmedSlug = (slug || normalizeSlug(trimmedTitle)).trim();
     if (trimmedSlug.length < 2) {
-      setFormError("A valid slug with at least 2 characters is required.");
-      return;
+      addClientError("slug", "URL Slug", "Must be at least 2 characters.");
     }
 
     const trimmedSummary = summary.trim();
     if (trimmedSummary.length < 5) {
-      setFormError("Summary must be at least 5 characters.");
-      return;
+      addClientError("summary", "Summary / Brief Excerpt", "Must be at least 5 characters.");
     }
 
     if (!startInput) {
-      setFormError("Start date and time are required.");
-      return;
+      addClientError("startDateTime", "Start Date & Time", "Start date and time are required.");
     }
 
     if (!endInput) {
-      setFormError("End date and time are required.");
-      return;
+      addClientError("endDateTime", "End Date & Time", "End date and time are required.");
     }
 
     if (!isValidIanaTimeZone(timezone)) {
-      setFormError("Please select a valid IANA timezone identifier.");
-      return;
+      addClientError("timezone", "Timezone", "Please select a valid IANA timezone identifier.");
     }
 
     if (liveTimezonePreview?.error) {
-      setFormError(liveTimezonePreview.error);
+      addClientError("endDateTime", "Schedule", liveTimezonePreview.error);
+    }
+
+    const trimmedVirtualUrl = virtualMeetingUrl.trim();
+    if (trimmedVirtualUrl && !isValidHttpUrl(trimmedVirtualUrl)) {
+      addClientError(
+        "virtualMeetingUrl",
+        "Virtual Meeting URL",
+        "Enter a complete URL starting with https:// or http:// (or leave blank)."
+      );
+    }
+
+    const trimmedRegUrl = registrationUrl.trim();
+    if (trimmedRegUrl && !isValidHttpUrl(trimmedRegUrl)) {
+      addClientError(
+        "registrationUrl",
+        "Registration URL",
+        "Enter a complete URL starting with https:// or http:// (or leave blank)."
+      );
+    }
+
+    let parsedCapacity: number | null = null;
+    if (capacity.trim()) {
+      const capNum = Number(capacity.trim());
+      if (!Number.isInteger(capNum) || capNum < 1) {
+        addClientError("capacity", "Capacity", "Capacity must be a whole number of 1 or higher.");
+      } else {
+        parsedCapacity = capNum;
+      }
+    }
+
+    if (nextIssues.length > 0) {
+      setFieldErrors(nextFieldErrors);
+      setErrorIssues(nextIssues);
+      setFormError("Please resolve the highlighted fields below before saving.");
+      setConfirmPublishOpen(false);
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
       return;
     }
 
@@ -370,15 +437,15 @@ export default function AdminEventForm({
       format,
       locationName: locationName.trim() || null,
       locationAddress: locationAddress.trim() || null,
-      virtualMeetingUrl: virtualMeetingUrl.trim() || null,
+      virtualMeetingUrl: trimmedVirtualUrl || null,
       isVirtualUrlPrivate,
       internalNotes: internalNotes.trim() || null,
-      registrationUrl: registrationUrl.trim() || null,
+      registrationUrl: trimmedRegUrl || null,
       registrationDeadline: regDeadlinePayload,
       startDateTime: startPayload,
       endDateTime: endPayload,
       timezone,
-      capacity: capacity ? parseInt(capacity, 10) : null,
+      capacity: parsedCapacity,
       isCancelled: eventStatus === "CANCELLED",
       eventStatus,
       status: targetEditorialStatus
@@ -395,7 +462,17 @@ export default function AdminEventForm({
       });
 
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          issues?: string[];
+          fieldErrors?: Record<string, string[]>;
+        };
+        if (data.fieldErrors && typeof data.fieldErrors === "object") {
+          setFieldErrors(data.fieldErrors);
+        }
+        if (Array.isArray(data.issues) && data.issues.length > 0) {
+          setErrorIssues(data.issues);
+        }
         throw new Error(data.error || `Failed to ${mode} event`);
       }
 
@@ -408,6 +485,9 @@ export default function AdminEventForm({
         err instanceof Error ? err.message : "An unexpected error occurred while saving."
       );
       setConfirmPublishOpen(false);
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     }
   };
 
@@ -417,7 +497,7 @@ export default function AdminEventForm({
         <div className="flex items-center gap-3">
           <Link
             href="/admin/events"
-            className="p-2 border border-[#D9DEE2] rounded-lg text-[#081D2E] hover:bg-[#F7F7F7] transition-colors"
+            className="p-2 border border-[#D9DEE2] rounded-lg text-[#081D2E] hover:bg-[#FAF8F5] hover:border-[#0D2C49] hover:shadow-xs transition-all duration-150 cursor-pointer"
             title="Back to Events"
           >
             <ChevronLeft className="w-4 h-4" />
@@ -440,7 +520,7 @@ export default function AdminEventForm({
               type="button"
               onClick={() => submitForm(ContentStatus.ARCHIVED)}
               disabled={isPending}
-              className="px-3.5 py-2 border border-[#D9DEE2] text-slate-700 text-xs sm:text-sm font-medium rounded-lg hover:bg-slate-100 transition-colors flex items-center gap-1.5"
+              className="px-3.5 py-2 border border-[#D9DEE2] text-slate-700 text-xs sm:text-sm font-medium rounded-lg hover:bg-slate-100 hover:border-slate-400 hover:shadow-xs active:translate-y-0 hover:-translate-y-px transition-all duration-150 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Archive className="w-4 h-4" />
               <span>Archive</span>
@@ -451,7 +531,7 @@ export default function AdminEventForm({
             type="button"
             onClick={() => submitForm(ContentStatus.DRAFT)}
             disabled={isPending}
-            className="px-4 py-2 border border-[#D9DEE2] bg-white text-[#081D2E] text-xs sm:text-sm font-medium rounded-lg hover:bg-[#F7F7F7] transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+            className="px-4 py-2 border border-[#D9DEE2] bg-white text-[#081D2E] text-xs sm:text-sm font-medium rounded-lg hover:bg-[#FAF8F5] hover:border-[#0D2C49] hover:shadow-sm hover:-translate-y-px active:translate-y-0 transition-all duration-150 flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Save className="w-4 h-4 text-[#64717C]" />
             <span>{isPending ? "Saving..." : "Save Draft"}</span>
@@ -467,7 +547,7 @@ export default function AdminEventForm({
               }
             }}
             disabled={isPending}
-            className="px-4 py-2 bg-[#081D2E] text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-[#0D2C49] transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+            className="px-4 py-2 bg-[#081D2E] text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-[#0D2C49] hover:shadow-md hover:-translate-y-px active:translate-y-0 transition-all duration-150 flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Send className="w-4 h-4 text-[#B09C4B]" />
             <span>{editorialStatus === "PUBLISHED" ? "Update Published" : "Publish Event"}</span>
@@ -476,11 +556,22 @@ export default function AdminEventForm({
       </div>
 
       {formError && (
-        <div className="bg-[#FAF8F5] border border-rose-300 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-rose-900 animate-in fade-in">
+        <div
+          role="alert"
+          className="bg-rose-50/70 border border-rose-300 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-rose-900 animate-in fade-in shadow-2xs"
+        >
           <AlertCircle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <p className="font-semibold text-rose-950">Validation Error</p>
-            <p>{formError}</p>
+            {errorIssues.length > 0 ? (
+              <ul className="list-disc pl-4 space-y-0.5 text-xs sm:text-[13px] text-rose-900">
+                {errorIssues.map((issue, idx) => (
+                  <li key={idx}>{issue}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>{formError}</p>
+            )}
           </div>
         </div>
       )}
@@ -520,9 +611,14 @@ export default function AdminEventForm({
                 value={title}
                 onChange={(e) => handleTitleChange(e.target.value)}
                 placeholder="e.g. High-Level Roundtable on Strategic Multilateralism"
-                className="w-full px-3.5 py-2.5 text-base sm:text-lg font-serif font-medium text-[#081D2E] rounded-lg border border-[#D9DEE2] focus:outline-hidden focus:border-[#B09C4B] transition-colors"
+                className={`w-full px-3.5 py-2.5 text-base sm:text-lg font-serif font-medium text-[#081D2E] rounded-lg border focus:outline-hidden transition-colors ${
+                  getFieldError("title") ? "border-rose-400 bg-rose-50/30 focus:border-rose-500" : "border-[#D9DEE2] focus:border-[#B09C4B]"
+                }`}
                 required
               />
+              {getFieldError("title") && (
+                <p className="mt-1 text-xs text-rose-600 font-medium">{getFieldError("title")}</p>
+              )}
             </div>
 
             <div>
@@ -533,7 +629,7 @@ export default function AdminEventForm({
                 <button
                   type="button"
                   onClick={() => setIsSlugManual(!isSlugManual)}
-                  className="text-[11px] font-sans font-medium text-[#B09C4B] hover:text-[#081D2E] transition-colors"
+                  className="text-[11px] font-sans font-medium text-[#B09C4B] hover:text-[#081D2E] hover:underline transition-colors cursor-pointer"
                 >
                   {isSlugManual ? "Auto-generate from title" : "Manual override"}
                 </button>
@@ -548,12 +644,18 @@ export default function AdminEventForm({
                   onChange={(e) => {
                     setIsSlugManual(true);
                     setSlug(normalizeSlug(e.target.value));
+                    clearFieldError("slug");
                   }}
                   placeholder="event-slug"
-                  className="flex-1 px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-r-lg border border-[#D9DEE2] focus:outline-hidden focus:border-[#B09C4B] transition-colors"
+                  className={`flex-1 px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-r-lg border focus:outline-hidden transition-colors ${
+                    getFieldError("slug") ? "border-rose-400 bg-rose-50/30 focus:border-rose-500" : "border-[#D9DEE2] focus:border-[#B09C4B]"
+                  }`}
                   required
                 />
               </div>
+              {getFieldError("slug") && (
+                <p className="mt-1 text-xs text-rose-600 font-medium">{getFieldError("slug")}</p>
+              )}
             </div>
 
             <div>
@@ -562,16 +664,28 @@ export default function AdminEventForm({
               </label>
               <textarea
                 value={summary}
-                onChange={(e) => setSummary(e.target.value)}
+                onChange={(e) => {
+                  setSummary(e.target.value);
+                  clearFieldError("summary");
+                }}
                 rows={2}
                 maxLength={500}
                 placeholder="A concise description of the event agenda and intended audience (max 500 characters)."
-                className="w-full px-3.5 py-2 text-xs sm:text-sm font-sans text-[#081D2E] rounded-lg border border-[#D9DEE2] focus:outline-hidden focus:border-[#B09C4B]"
+                className={`w-full px-3.5 py-2 text-xs sm:text-sm font-sans text-[#081D2E] rounded-lg border focus:outline-hidden transition-colors ${
+                  getFieldError("summary") ? "border-rose-400 bg-rose-50/30 focus:border-rose-500" : "border-[#D9DEE2] focus:border-[#B09C4B]"
+                }`}
                 required
               />
-              <span className="block text-right text-[10px] font-mono text-[#64717C] mt-0.5">
-                {summary.length}/500
-              </span>
+              <div className="flex items-center justify-between mt-0.5">
+                {getFieldError("summary") ? (
+                  <p className="text-xs text-rose-600 font-medium">{getFieldError("summary")}</p>
+                ) : (
+                  <span />
+                )}
+                <span className="text-[10px] font-mono text-[#64717C]">
+                  {summary.length}/500
+                </span>
+              </div>
             </div>
           </div>
 
@@ -596,7 +710,7 @@ export default function AdminEventForm({
                 <button
                   type="button"
                   onClick={() => setShowTzPicker(!showTzPicker)}
-                  className="flex-1 flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#D9DEE2] bg-white text-xs sm:text-sm font-mono text-[#081D2E] hover:border-[#081D2E] transition-colors"
+                  className="flex-1 flex items-center justify-between px-3.5 py-2.5 rounded-lg border border-[#D9DEE2] bg-white text-xs sm:text-sm font-mono text-[#081D2E] hover:border-[#081D2E] hover:bg-[#FAF8F5] transition-all duration-150 cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
                     <Globe className="w-4 h-4 text-[#64717C]" />
@@ -625,7 +739,7 @@ export default function AdminEventForm({
                         key={tz}
                         type="button"
                         onClick={() => handleTimezoneSelect(tz)}
-                        className={`w-full text-left px-2.5 py-2 rounded-md hover:bg-[#FAF8F5] transition-colors flex items-center justify-between ${timezone === tz ? "bg-[#FAF8F5] font-semibold text-[#081D2E]" : "text-[#64717C]"
+                        className={`w-full text-left px-2.5 py-2 rounded-md hover:bg-[#FAF8F5] transition-colors flex items-center justify-between cursor-pointer ${timezone === tz ? "bg-[#FAF8F5] font-semibold text-[#081D2E]" : "text-[#64717C]"
                           }`}
                       >
                         <span>{tz}</span>
@@ -648,10 +762,18 @@ export default function AdminEventForm({
                 <input
                   type="datetime-local"
                   value={startInput}
-                  onChange={(e) => setStartInput(e.target.value)}
-                  className="w-full px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-lg border border-[#D9DEE2] bg-white focus:outline-hidden focus:border-[#B09C4B]"
+                  onChange={(e) => {
+                    setStartInput(e.target.value);
+                    clearFieldError("startDateTime");
+                  }}
+                  className={`w-full px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-lg border bg-white focus:outline-hidden ${
+                    getFieldError("startDateTime") ? "border-rose-400 bg-rose-50/30 focus:border-rose-500" : "border-[#D9DEE2] focus:border-[#B09C4B]"
+                  }`}
                   required
                 />
+                {getFieldError("startDateTime") && (
+                  <p className="mt-1 text-xs text-rose-600 font-medium">{getFieldError("startDateTime")}</p>
+                )}
               </div>
 
               <div>
@@ -661,10 +783,18 @@ export default function AdminEventForm({
                 <input
                   type="datetime-local"
                   value={endInput}
-                  onChange={(e) => setEndInput(e.target.value)}
-                  className="w-full px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-lg border border-[#D9DEE2] bg-white focus:outline-hidden focus:border-[#B09C4B]"
+                  onChange={(e) => {
+                    setEndInput(e.target.value);
+                    clearFieldError("endDateTime");
+                  }}
+                  className={`w-full px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-lg border bg-white focus:outline-hidden ${
+                    getFieldError("endDateTime") ? "border-rose-400 bg-rose-50/30 focus:border-rose-500" : "border-[#D9DEE2] focus:border-[#B09C4B]"
+                  }`}
                   required
                 />
+                {getFieldError("endDateTime") && (
+                  <p className="mt-1 text-xs text-rose-600 font-medium">{getFieldError("endDateTime")}</p>
+                )}
               </div>
             </div>
 
@@ -782,9 +912,9 @@ export default function AdminEventForm({
                     key={fmt}
                     type="button"
                     onClick={() => setFormat(fmt)}
-                    className={`py-2 px-1 text-center text-xs font-sans font-medium rounded-lg border transition-colors ${format === fmt
-                        ? "bg-[#081D2E] text-white border-[#081D2E]"
-                        : "bg-white border-[#D9DEE2] text-[#64717C] hover:border-[#081D2E] hover:text-[#081D2E]"
+                    className={`py-2 px-1 text-center text-xs font-sans font-medium rounded-lg border transition-all duration-150 cursor-pointer active:scale-[0.98] ${format === fmt
+                        ? "bg-[#081D2E] text-white border-[#081D2E] shadow-xs"
+                        : "bg-white border-[#D9DEE2] text-[#64717C] hover:border-[#081D2E] hover:bg-[#FAF8F5] hover:text-[#081D2E]"
                       }`}
                   >
                     {fmt === "IN_PERSON" ? "In-Person" : fmt === "VIRTUAL" ? "Virtual" : "Hybrid"}
@@ -831,10 +961,18 @@ export default function AdminEventForm({
                   <input
                     type="url"
                     value={virtualMeetingUrl}
-                    onChange={(e) => setVirtualMeetingUrl(e.target.value)}
+                    onChange={(e) => {
+                      setVirtualMeetingUrl(e.target.value);
+                      clearFieldError("virtualMeetingUrl");
+                    }}
                     placeholder="https://zoom.us/j/..."
-                    className="w-full px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-lg border border-[#D9DEE2] focus:outline-hidden focus:border-[#B09C4B]"
+                    className={`w-full px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-lg border focus:outline-hidden ${
+                      getFieldError("virtualMeetingUrl") ? "border-rose-400 bg-rose-50/30 focus:border-rose-500" : "border-[#D9DEE2] focus:border-[#B09C4B]"
+                    }`}
                   />
+                  {getFieldError("virtualMeetingUrl") && (
+                    <p className="mt-1 text-xs text-rose-600 font-medium">{getFieldError("virtualMeetingUrl")}</p>
+                  )}
                 </div>
 
                 <label className="flex items-start gap-2 cursor-pointer select-none">
@@ -870,10 +1008,18 @@ export default function AdminEventForm({
               <input
                 type="url"
                 value={registrationUrl}
-                onChange={(e) => setRegistrationUrl(e.target.value)}
+                onChange={(e) => {
+                  setRegistrationUrl(e.target.value);
+                  clearFieldError("registrationUrl");
+                }}
                 placeholder="https://aipp.org.pk/register/..."
-                className="w-full px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-lg border border-[#D9DEE2] focus:outline-hidden focus:border-[#B09C4B]"
+                className={`w-full px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-lg border focus:outline-hidden ${
+                  getFieldError("registrationUrl") ? "border-rose-400 bg-rose-50/30 focus:border-rose-500" : "border-[#D9DEE2] focus:border-[#B09C4B]"
+                }`}
               />
+              {getFieldError("registrationUrl") && (
+                <p className="mt-1 text-xs text-rose-600 font-medium">{getFieldError("registrationUrl")}</p>
+              )}
             </div>
 
             <div>
@@ -883,9 +1029,17 @@ export default function AdminEventForm({
               <input
                 type="datetime-local"
                 value={regDeadlineInput}
-                onChange={(e) => setRegDeadlineInput(e.target.value)}
-                className="w-full px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-lg border border-[#D9DEE2] bg-white focus:outline-hidden focus:border-[#B09C4B]"
+                onChange={(e) => {
+                  setRegDeadlineInput(e.target.value);
+                  clearFieldError("registrationDeadline");
+                }}
+                className={`w-full px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-lg border bg-white focus:outline-hidden ${
+                  getFieldError("registrationDeadline") ? "border-rose-400 bg-rose-50/30 focus:border-rose-500" : "border-[#D9DEE2] focus:border-[#B09C4B]"
+                }`}
               />
+              {getFieldError("registrationDeadline") && (
+                <p className="mt-1 text-xs text-rose-600 font-medium">{getFieldError("registrationDeadline")}</p>
+              )}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -896,11 +1050,19 @@ export default function AdminEventForm({
                 <input
                   type="number"
                   value={capacity}
-                  onChange={(e) => setCapacity(e.target.value)}
+                  onChange={(e) => {
+                    setCapacity(e.target.value);
+                    clearFieldError("capacity");
+                  }}
                   placeholder="e.g. 150"
                   min={1}
-                  className="w-full px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-lg border border-[#D9DEE2] focus:outline-hidden focus:border-[#B09C4B]"
+                  className={`w-full px-3 py-2 text-xs sm:text-sm font-mono text-[#081D2E] rounded-lg border focus:outline-hidden ${
+                    getFieldError("capacity") ? "border-rose-400 bg-rose-50/30 focus:border-rose-500" : "border-[#D9DEE2] focus:border-[#B09C4B]"
+                  }`}
                 />
+                {getFieldError("capacity") && (
+                  <p className="mt-1 text-xs text-rose-600 font-medium">{getFieldError("capacity")}</p>
+                )}
               </div>
 
               <div>
@@ -1018,7 +1180,7 @@ export default function AdminEventForm({
                 type="button"
                 onClick={() => setConfirmPublishOpen(false)}
                 disabled={isPending}
-                className="px-4 py-2 border border-[#D9DEE2] rounded-lg text-xs font-medium text-[#081D2E] hover:bg-[#F7F7F7] transition-colors"
+                className="px-4 py-2 border border-[#D9DEE2] rounded-lg text-xs font-medium text-[#081D2E] hover:bg-[#FAF8F5] hover:border-[#0D2C49] transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Cancel
               </button>
@@ -1026,7 +1188,7 @@ export default function AdminEventForm({
                 type="button"
                 onClick={() => submitForm(ContentStatus.PUBLISHED)}
                 disabled={isPending}
-                className="px-4 py-2 bg-[#081D2E] text-white rounded-lg text-xs font-medium hover:bg-[#0D2C49] transition-colors flex items-center gap-1.5"
+                className="px-4 py-2 bg-[#081D2E] text-white rounded-lg text-xs font-medium hover:bg-[#0D2C49] hover:shadow-md hover:-translate-y-px active:translate-y-0 transition-all duration-150 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isPending && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                 <span>Confirm & Publish</span>

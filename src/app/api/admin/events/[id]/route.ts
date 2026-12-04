@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { requireAdminAuth } from "@/lib/auth/permissions";
 import { validateRequestOrigin } from "@/lib/auth/csrf";
-import { eventUpdateSchema } from "@/lib/validations/program";
+import { eventUpdateSchema, formatZodValidationError } from "@/lib/validations/program";
 import {
   getAdminEventById,
   updateEvent,
@@ -92,7 +92,7 @@ export async function PATCH(
   const parsed = eventUpdateSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Validation failed", details: parsed.error.format() },
+      formatZodValidationError(parsed.error),
       { status: 400, headers: PRIVATE_NO_STORE_HEADERS }
     );
   }

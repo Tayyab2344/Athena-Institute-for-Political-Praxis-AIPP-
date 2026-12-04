@@ -218,3 +218,55 @@ export type EventUpdateInput = z.input<typeof eventUpdateSchema>;
 export type EventAdminQuery = z.infer<typeof eventAdminQuerySchema>;
 export type EventPublicQuery = z.infer<typeof eventPublicQuerySchema>;
 
+const FIELD_LABELS: Record<string, string> = {
+  title: "Title",
+  slug: "URL Slug",
+  subtitle: "Subtitle",
+  description: "Description",
+  category: "Category",
+  orderIndex: "Order Index",
+  summary: "Summary",
+  programId: "Affiliation",
+  format: "Event Format",
+  locationName: "Location / Venue Name",
+  locationAddress: "Venue Address",
+  virtualMeetingUrl: "Virtual Meeting URL",
+  registrationUrl: "Registration URL",
+  registrationDeadline: "Registration Deadline",
+  startDateTime: "Start Date & Time",
+  endDateTime: "End Date & Time",
+  timezone: "Timezone",
+  capacity: "Capacity",
+};
+
+export function formatZodValidationError(error: z.ZodError) {
+  const fieldErrors: Record<string, string[]> = {};
+  const issueMessages: string[] = [];
+
+  for (const issue of error.issues) {
+    const fieldKey = issue.path[0] ? String(issue.path[0]) : "_form";
+    if (!fieldErrors[fieldKey]) {
+      fieldErrors[fieldKey] = [];
+    }
+    if (!fieldErrors[fieldKey].includes(issue.message)) {
+      fieldErrors[fieldKey].push(issue.message);
+    }
+
+    const label = FIELD_LABELS[fieldKey];
+    const formattedMsg = label ? `${label}: ${issue.message}` : issue.message;
+    if (!issueMessages.includes(formattedMsg)) {
+      issueMessages.push(formattedMsg);
+    }
+  }
+
+  return {
+    error:
+      issueMessages.length > 0
+        ? issueMessages.join(" • ")
+        : "Validation failed. Please review highlighted fields.",
+    fieldErrors,
+    issues: issueMessages,
+    details: error.format(),
+  };
+}
+

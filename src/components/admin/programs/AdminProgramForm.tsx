@@ -83,6 +83,7 @@ export default function AdminProgramForm({
   const [coverMimeType, setCoverMimeType] = useState<string | undefined>(initialData?.coverImageAsset?.mimeType);
 
   const [formError, setFormError] = useState<string | null>(null);
+  const [errorIssues, setErrorIssues] = useState<string[]>([]);
   const [confirmPublishOpen, setConfirmPublishOpen] = useState(false);
 
   const handleTitleChange = (val: string) => {
@@ -110,6 +111,7 @@ export default function AdminProgramForm({
 
   const submitForm = async (targetStatus: ContentStatus) => {
     setFormError(null);
+    setErrorIssues([]);
 
     const trimmedTitle = title.trim();
     if (trimmedTitle.length < 3) {
@@ -158,11 +160,17 @@ export default function AdminProgramForm({
       });
 
       if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
+        const data = (await res.json().catch(() => ({}))) as {
+          error?: string;
+          issues?: string[];
+        };
+        if (Array.isArray(data.issues) && data.issues.length > 0) {
+          setErrorIssues(data.issues);
+        }
         throw new Error(data.error || `Failed to ${mode} program`);
       }
 
-      const result = await res.json();
+      await res.json();
       startTransition(() => {
         router.push("/admin/programs");
         router.refresh();
@@ -172,6 +180,9 @@ export default function AdminProgramForm({
         err instanceof Error ? err.message : "An unexpected error occurred while saving."
       );
       setConfirmPublishOpen(false);
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     }
   };
 
@@ -204,7 +215,7 @@ export default function AdminProgramForm({
               type="button"
               onClick={() => submitForm(ContentStatus.ARCHIVED)}
               disabled={isPending}
-              className="px-3.5 py-2 border border-[#D9DEE2] text-slate-700 text-xs sm:text-sm font-medium rounded-lg hover:bg-slate-100 transition-colors flex items-center gap-1.5"
+              className="px-3.5 py-2 border border-[#D9DEE2] text-slate-700 text-xs sm:text-sm font-medium rounded-lg hover:bg-slate-100 hover:border-slate-400 hover:shadow-xs hover:-translate-y-px active:translate-y-0 transition-all duration-150 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Archive className="w-4 h-4" />
               <span>Archive</span>
@@ -215,7 +226,7 @@ export default function AdminProgramForm({
             type="button"
             onClick={() => submitForm(ContentStatus.DRAFT)}
             disabled={isPending}
-            className="px-4 py-2 border border-[#D9DEE2] bg-white text-[#081D2E] text-xs sm:text-sm font-medium rounded-lg hover:bg-[#F7F7F7] transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+            className="px-4 py-2 border border-[#D9DEE2] bg-white text-[#081D2E] text-xs sm:text-sm font-medium rounded-lg hover:bg-[#FAF8F5] hover:border-[#0D2C49] hover:shadow-sm hover:-translate-y-px active:translate-y-0 transition-all duration-150 flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Save className="w-4 h-4 text-[#64717C]" />
             <span>{isPending ? "Saving..." : "Save Draft"}</span>
@@ -231,7 +242,7 @@ export default function AdminProgramForm({
               }
             }}
             disabled={isPending}
-            className="px-4 py-2 bg-[#081D2E] text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-[#0D2C49] transition-colors flex items-center gap-1.5 shadow-xs disabled:opacity-50"
+            className="px-4 py-2 bg-[#081D2E] text-white text-xs sm:text-sm font-medium rounded-lg hover:bg-[#0D2C49] hover:shadow-md hover:-translate-y-px active:translate-y-0 transition-all duration-150 flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Send className="w-4 h-4 text-[#B09C4B]" />
             <span>{status === "PUBLISHED" ? "Update Published" : "Publish Program"}</span>
@@ -240,11 +251,22 @@ export default function AdminProgramForm({
       </div>
 
       {formError && (
-        <div className="bg-[#FAF8F5] border border-rose-300 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-rose-900 animate-in fade-in">
+        <div
+          role="alert"
+          className="bg-rose-50/70 border border-rose-300 rounded-xl p-4 flex items-start gap-3 text-xs sm:text-sm text-rose-900 animate-in fade-in shadow-2xs"
+        >
           <AlertCircle className="w-5 h-5 text-rose-700 shrink-0 mt-0.5" />
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             <p className="font-semibold text-rose-950">Validation Error</p>
-            <p>{formError}</p>
+            {errorIssues.length > 0 ? (
+              <ul className="list-disc pl-4 space-y-0.5 text-xs sm:text-[13px] text-rose-900">
+                {errorIssues.map((issue, idx) => (
+                  <li key={idx}>{issue}</li>
+                ))}
+              </ul>
+            ) : (
+              <p>{formError}</p>
+            )}
           </div>
         </div>
       )}
@@ -370,9 +392,9 @@ export default function AdminProgramForm({
                     key={cat}
                     type="button"
                     onClick={() => setCategory(cat)}
-                    className={`px-2 py-0.5 rounded text-[11px] font-sans transition-colors ${category === cat
+                    className={`px-2 py-0.5 rounded text-[11px] font-sans transition-all duration-150 cursor-pointer ${category === cat
                       ? "bg-[#081D2E] text-white"
-                      : "bg-[#F7F7F7] border border-[#D9DEE2] text-[#64717C] hover:border-[#081D2E] hover:text-[#081D2E]"
+                      : "bg-[#F7F7F7] border border-[#D9DEE2] text-[#64717C] hover:border-[#081D2E] hover:bg-white hover:text-[#081D2E]"
                       }`}
                   >
                     {cat}
@@ -468,7 +490,7 @@ export default function AdminProgramForm({
                 type="button"
                 onClick={() => setConfirmPublishOpen(false)}
                 disabled={isPending}
-                className="px-4 py-2 border border-[#D9DEE2] rounded-lg text-xs font-medium text-[#081D2E] hover:bg-[#F7F7F7] transition-colors"
+                className="px-4 py-2 border border-[#D9DEE2] rounded-lg text-xs font-medium text-[#081D2E] hover:bg-[#FAF8F5] hover:border-[#0D2C49] transition-all duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 Cancel
               </button>
@@ -476,7 +498,7 @@ export default function AdminProgramForm({
                 type="button"
                 onClick={() => submitForm(ContentStatus.PUBLISHED)}
                 disabled={isPending}
-                className="px-4 py-2 bg-[#081D2E] text-white rounded-lg text-xs font-medium hover:bg-[#0D2C49] transition-colors flex items-center gap-1.5"
+                className="px-4 py-2 bg-[#081D2E] text-white rounded-lg text-xs font-medium hover:bg-[#0D2C49] hover:shadow-md hover:-translate-y-px active:translate-y-0 transition-all duration-150 flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 {isPending && <RefreshCw className="w-3.5 h-3.5 animate-spin" />}
                 <span>Confirm & Publish</span>
